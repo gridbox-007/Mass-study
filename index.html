@@ -1613,6 +1613,24 @@ body.quiet #hint{display:none !important}
 .descrow:has(.tfilter:not([hidden])){flex-wrap:wrap}
 .descrow:has(.tfilter:not([hidden])) .tfwrap.inl{flex-basis:100%}
 @media (max-width:600px){.descrow{flex-direction:column;align-items:stretch;gap:6px}.descrow .tfwrap.inl{margin:0}}
+/* 13차: 3D 수치 줄을 아래로 · 접기 (넓은 화면) */
+#statsTgl{display:none}
+@media (min-width:900px){
+  html.editing body.statsB:not(.study) #stats{position:fixed !important;left:58px;bottom:12px;top:auto;z-index:25;margin:0 !important;max-width:calc(100vw - 460px);overflow-x:auto;box-shadow:0 4px 14px rgba(39,36,31,.08)}
+  html.editing body.statsB.statsC:not(.study) #stats{display:none !important}
+  html.editing body.statsB:not(.study) #statsTgl{display:flex;align-items:center;justify-content:center;position:fixed;left:10px;bottom:12px;z-index:26;min-width:40px;height:40px;padding:0 12px;border:1px solid var(--sb-line, var(--line));border-radius:12px;background:var(--sb-paper, var(--panel));color:var(--ink);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(39,36,31,.08)}
+  html.editing body.statsB:not(.study):not(.statsC) #hint{transform:translateY(-62px)}
+}
+/* 14차: 3D 네모 고르기 색 — 스터디와 같게 (왼→오른 = 파랑 실선, 오른→왼 = 초록 점선) */
+.mq3{border-color:#3d7a4c !important;background:rgba(76,140,90,.12) !important}
+.mq3.win{border-style:solid !important;border-color:#2c5a8c !important;background:rgba(44,90,140,.10) !important}
+/* 지우기 버튼: 편집 창 제목 줄 오른쪽 */
+#inspHead .hdel{margin-left:auto;margin-right:6px;width:34px;height:34px;min-width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
+/* 16차: 꾹 눌러 잡혔을 때 표시 (진동 대신) */
+.grabfx{position:fixed;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid #d9480f;pointer-events:none;z-index:9999;animation:grabfx .55s ease-out forwards}
+@keyframes grabfx{from{transform:scale(1);opacity:.95}to{transform:scale(4.2);opacity:0}}
+body.held #pc [data-role=body][stroke="#2c5a8c"]{stroke:#d9480f !important}
+body.held #cv{outline:3px solid rgba(217,72,15,.75);outline-offset:-3px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -1898,6 +1916,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
       <div class="tgrp aux" role="group" aria-label="보조 도구" data-gl="보조">
         <button data-tool="text" class="ticon" aria-label="텍스트" title="눌러서 글자 넣기"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4.5 5h11M10 5v11M7.6 16h4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>텍스트</button>
         <button id="flowBtn" title="주·부·서비스 동선, 출입문, 유리를 그려요">동선 그리기</button>
+        <button data-tool="eraser" title="지우개 (E): 맞붙은 두 도형 사이의 선을 누르면 한 도형으로 합쳐요">지우개</button>
         <button data-tool="stretch" title="늘이기 (S): 도형의 변이나 동선 끝을 잡고 끌어서 늘이고 줄여요">늘이기</button>
         <button data-tool="ruler" title="보조선 자 (CAD X라인처럼): 끌어서 방향을 정하면 양쪽 끝까지 이어진 선이 생겨요 · 도형을 옮기거나 그릴 때 선에 붙어요 · Shift는 45° 단위 (8개까지)">보조선 자</button>
       </div>
@@ -2441,7 +2460,7 @@ function setUiMode(m, temp){
   document.querySelectorAll('#uiModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   if (typeof closeLabelEd === 'function') closeLabelEd(false);
   if (P) {
-    if (m === 'exact') { buildBoxes(); requestAnimationFrame(() => { resize(); setView(view); }); if (!temp && !keys3d && hasMouse()) setTimeout(() => openKeys3d(true), 350); }
+    if (m === 'exact') { buildBoxes(); requestAnimationFrame(() => { resize(); setView(view); }); if (!temp && !keys3d && hasMouse() && prefsReady) setTimeout(() => { if (!keys3d) openKeys3d(true); }, 350); }
     else requestAnimationFrame(() => { if (!sFitted) fitStudy(); else renderStudy(); });
     refreshUI();
   }
@@ -2624,7 +2643,7 @@ function normalize(d){
   };
   for (const b of (Array.isArray(d.boxes) ? d.boxes : []).slice(0, 400)) o.boxes.push(normBox(b, o.grid));
   { const okP = q => Array.isArray(q) && q.length === 2 && q.every(v => Number.isFinite(Number(v)));
-    o.guides = (Array.isArray(d.guides) ? d.guides : []).filter(g => g && okP(g.a) && okP(g.b)).slice(0, 8).map(g => ({ a: [r2(Number(g.a[0])), r2(Number(g.a[1]))], b: [r2(Number(g.b[0])), r2(Number(g.b[1]))] })); } // 보조선 자
+    o.guides = (Array.isArray(d.guides) ? d.guides : []).filter(g => g && okP(g.a) && okP(g.b)).slice(0, 8).map(g => ({ a: [r2(Number(g.a[0])), r2(Number(g.a[1]))], b: [r2(Number(g.b[0])), r2(Number(g.b[1]))], ...(g.m ? { m: 1 } : {}) })); } // 보조선 자
   o.notes = (Array.isArray(d.notes) ? d.notes : []).slice(0, 200).map(n => ({ id: String(n.id || uid()), sheet: String(n.sheet || ''), x: Number(n.x) || 0, z: Number(n.z) || 0, text: String(n.text || '').slice(0, 80), size: [1, 1.4, 2].includes(Number(n.size)) ? Number(n.size) : 1 }));
   o.flows = (Array.isArray(d.flows) ? d.flows : []).slice(0, 200).map(f => ({ id: String(f.id || uid()), sheet: String(f.sheet || ''), type: ['main', 'sub', 'service'].includes(f.type) ? f.type : 'main', both: !!f.both, pts: (Array.isArray(f.pts) ? f.pts : []).slice(0, 300).map(q => [r2(Number(q && q[0]) || 0), r2(Number(q && q[1]) || 0)]) })).filter(f => f.pts.length >= 2);
   o.cards = (Array.isArray(d.cards) ? d.cards : []).slice(0, 200).map(c => ({ id: String(c.id || uid()), ref: String(c.ref || '').slice(0, 60), sheet: String(c.sheet || ''), x: r2(Number(c.x) || 0), z: r2(Number(c.z) || 0), w: Math.max(1, Math.min(200, Number(c.w) || 8)), target: String(c.target || '') })).filter(c => c.ref);
@@ -3560,7 +3579,8 @@ function boxMesh(b, totalRooms, rank = 0){
   }
   return mesh;
 }
-function buildHandles(){
+function buildHandles(){ buildHandles0(); try { addHandleGhosts3(); } catch (e) {} }
+function buildHandles0(){
   disposeGroup(handleG);
   try { addMoveGizmo3(); } catch (e) {}
   const b = getBox(sel); if (!b || edRO() || selSet.size !== 1 || b.lock || b.sheet || (b.ang && sizeMode !== b.id)) return;
@@ -4718,12 +4738,12 @@ cv.addEventListener('pointerdown', e => {
       const h = pick({ clientX: d0.x, clientY: d0.y }); if (!h) return;
       const b = getBox(h.object.userData.id); if (!b) return;
       const grp = groupOf(b).map(x => x.id), on = selSet.has(b.id);
-      if (on && selSet.size === 1 && !b.lock) { down = null; tap3 = { id: null, t: 0, prev: [] }; try { navigator.vibrate && navigator.vibrate(12); } catch (err) {} enterEdit3(b.id); return; } // 고른 도형을 길게 누르면 수정 모드
+      if (on && selSet.size === 1 && !b.lock) { down = null; tap3 = { id: null, t: 0, prev: [] }; grabFx(); enterEdit3(b.id); return; } // 고른 도형을 길게 누르면 수정 모드
       if (on && selSet.size <= grp.length) return;
       if (drag) { P = JSON.parse(drag.start); drag = null; controls.enabled = true; }
       const next = new Set(selSet); for (const id of grp) on ? next.delete(id) : next.add(id);
       setSel([...next], on ? undefined : b.id); down = null; tap3 = { id: null, t: 0, prev: [] };
-      try { navigator.vibrate && navigator.vibrate(12); } catch (err) {}
+      grabFx();
       toast(on ? `선택에서 뺐어요 · ${selSet.size}개 선택` : `${selSet.size}개 선택 · 길게 누르면 더 고르거나 빼요`);
       buildBoxes(); refreshUI();
     }, 520);
@@ -4854,8 +4874,8 @@ function onTap(e){
     else {
       const b = getBox(h.object.userData.id), grp = groupOf(b).map(x => x.id), now = performance.now();
       if (editTap3 && !edRO() && !e.shiftKey) { enterEdit3(b.id); return; }
-      if (!edRO() && tap3.id === b.id && now - tap3.t < 380 && tap3.prev.length === 1 && tap3.prev[0] === b.id) { tap3 = { id: null, t: 0, prev: [] }; enterEdit3(b.id); return; } // 고른 도형을 두 번 누르면 수정 모드
-      const dbl = tap3.id === b.id && now - tap3.t < 380 && tap3.prev.length && !tap3.prev.includes(b.id);
+      if (!edRO() && tap3.id === b.id && now - tap3.t < 450 && tap3.prev.length === 1 && tap3.prev[0] === b.id) { tap3 = { id: null, t: 0, prev: [] }; enterEdit3(b.id); return; } // 고른 도형을 두 번 누르면 수정 모드
+      const dbl = tap3.id === b.id && now - tap3.t < 450 && tap3.prev.length && !tap3.prev.includes(b.id);
       if (dbl) tap3Keep = tap3.prev;
       tap3 = { id: b.id, t: now, prev: dbl ? [] : [...selSet] };
       if (dbl) { setSel([...new Set([...tap3Prev(), ...grp])], b.id); toast(`${selSet.size}개 선택 · 두 번 누르거나 길게 누르면 더 고를 수 있어요`); } // 하나 고른 뒤 다른 도형을 두 번 누르면 같이 선택
@@ -5740,7 +5760,7 @@ function straightPts(pts){
 // 보조선 자: 화면 전체 좌표로 기억해요 (대지가 모두 한 격자라 다른 층 대지까지 그대로 이어져요)
 function rulersSvg(px){
   let h = '';
-  rulersArr.forEach((r, i) => { h += xLine(r.a, r.b, px, i); });
+  rulersArr.forEach((r, i) => { h += xLine(r.a, r.b, px, i) + rulerExtra(r, i, px); });
   return h;
 }
 function xLine(a, c, px, i){
@@ -6424,7 +6444,7 @@ pc.addEventListener('pointerdown', e => {
     }
     if (ro || !c || selCard !== cid) {
       const g0 = { type: 'tapsel', card: cid, x0: e.clientX, y0: e.clientY, tx0: sv.tx, ty0: sv.ty };
-      if (!ro && c) g0.lp = setTimeout(() => { if (gesture !== g0) return; clearSel(); selCard = cid; gesture = { type: 'cardmove', cid, start: JSON.stringify(P), w0: w, o: [c.x, c.z], moved: false, cx: g0.x0, cy: g0.y0, dx: 0, dz: 0 }; if (navigator.vibrate) try { navigator.vibrate(10); } catch (err) {} studyUI(); }, 300);
+      if (!ro && c) g0.lp = setTimeout(() => { if (gesture !== g0) return; clearSel(); selCard = cid; gesture = { type: 'cardmove', cid, start: JSON.stringify(P), w0: w, o: [c.x, c.z], moved: false, cx: g0.x0, cy: g0.y0, dx: 0, dz: 0 }; grabFx(); studyUI(); }, 300);
       gesture = g0; return;
     }
     gesture = { type: 'cardmove', cid, start: JSON.stringify(P), w0: w, o: [c.x, c.z], moved: false, cx: e.clientX, cy: e.clientY, dx: 0, dz: 0 };
@@ -6495,7 +6515,7 @@ pc.addEventListener('pointerdown', e => {
     const si = polyDraft ? polyDraft.si : sheetAt(w.x, w.z), ox = sheetOx(si), oy = sheetOy(si), p = [sn(w.x - ox), sn(w.z - oy)], now = performance.now();
     if (!polyDraft) { activeSheet = P.sheets[si].id; polyDraft = { si, pts: [p], t: now, cx: e.clientX, cy: e.clientY }; renderStudy(); return; }
     const f = polyDraft.pts[0], near = Math.hypot(p[0] - f[0], p[1] - f[1]) * sv.k < 16;
-    const dbl = now - polyDraft.t < 380 && Math.hypot(e.clientX - polyDraft.cx, e.clientY - polyDraft.cy) < 12;
+    const dbl = now - polyDraft.t < 450 && Math.hypot(e.clientX - polyDraft.cx, e.clientY - polyDraft.cy) < 12;
     polyDraft.t = now; polyDraft.cx = e.clientX; polyDraft.cy = e.clientY;
     if ((near && polyDraft.pts.length >= 3) || (dbl && polyDraft.pts.length >= 3)) { finishPoly(); return; }
     const l = polyDraft.pts[polyDraft.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 1e-6) polyDraft.pts.push(p);
@@ -6504,7 +6524,7 @@ pc.addEventListener('pointerdown', e => {
   if (!ro && (role === 'pv' || role === 'pe' || role === 'pc') && sel && getBox(sel)?.shape === 'poly') { // 다각형 꼭짓점·변·곡선 손잡이
     const b = getBox(sel), i = Number(el.dataset.i), start = JSON.stringify(P), { W, C } = polyWorld(b), bi = boxSheetIdx(b);
     if (role === 'pe') { const n = W.length, a = W[i], c = W[(i + 1) % n], q = C[i], mid = q ? [(a[0] + 2 * q[0] + c[0]) / 4, (a[1] + 2 * q[1] + c[1]) / 4] : [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; W.splice(i + 1, 0, mid); C.splice(i, 1, null, null); setPolyWorld(b, W, C); polySelV = i + 1; gesture = { type: 'pvdrag', i: i + 1, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: true }; renderStudy(); studyUI(); return; }
-    if (role === 'pc') { const now = performance.now(); if (polyTap.k === 'c' + i && now - polyTap.t < 380) { polyTap = { k: '', t: 0 }; C[i] = null; commit(() => { const x = getBox(sel); if (x) setPolyWorld(x, W, C); }); gesture = { type: 'none' }; toast('곧은 변으로 되돌렸어요'); return; } polyTap = { k: 'c' + i, t: now }; gesture = { type: 'pcdrag', i, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: false }; return; }
+    if (role === 'pc') { const now = performance.now(); if (polyTap.k === 'c' + i && now - polyTap.t < 450) { polyTap = { k: '', t: 0 }; C[i] = null; commit(() => { const x = getBox(sel); if (x) setPolyWorld(x, W, C); }); gesture = { type: 'none' }; toast('곧은 변으로 되돌렸어요'); return; } polyTap = { k: 'c' + i, t: now }; gesture = { type: 'pcdrag', i, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: false }; return; }
     polySelV = i; gesture = { type: 'pvdrag', i, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: false }; studyUI(); return;
   }
   if (!ro && tool === 'outer') {
@@ -6535,7 +6555,7 @@ pc.addEventListener('pointerdown', e => {
         for (const x of selNotes()) orig[x.id] = [x.x, x.z];
         for (const k of selCards) { const cc = P.cards.find(y => y.id === k); if (cc) orig[k] = [cc.x, cc.z]; }
         gesture = { type: 'move', w0: w, start: JSON.stringify(P), orig, moved: true, single: false, id, cx: g0.x0, cy: g0.y0, dx: 0, dz: 0, held: true };
-        if (navigator.vibrate) try { navigator.vibrate(10); } catch (err) {}
+        grabFx();
         studyUI();
       }, 300);
       gesture = g0; return;
@@ -6554,12 +6574,12 @@ pc.addEventListener('pointerdown', e => {
   if (!ro && e.shiftKey) { gesture = { type: 'marquee', w0: w, w1: w, add: true, cx: e.clientX, cy: e.clientY, dragged: false }; return; }
   // 빈 곳: 끌면 화면 이동, 꾹 누르고 끌면 범위 선택, 짧게 누르면 선택 해제
   const now = performance.now();
-  if (!ro && now - emptyTap.t < 380 && Math.hypot(e.clientX - emptyTap.x, e.clientY - emptyTap.y) < 24) { // 빈 곳 두 번 누르기: 끌면 범위 선택, 그냥 떼면 '여러 개 고르기'
+  if (!ro && now - emptyTap.t < 450 && Math.hypot(e.clientX - emptyTap.x, e.clientY - emptyTap.y) < 24) { // 빈 곳 두 번 누르기: 끌면 범위 선택, 그냥 떼면 '여러 개 고르기'
     emptyTap.t = 0; gesture = { type: 'marquee', w0: w, w1: w, add: true, cx: e.clientX, cy: e.clientY, dragged: false, dbl: true }; return;
   }
   emptyTap = { t: now, x: e.clientX, y: e.clientY };
   const gg = { type: 'pan', soft: true, x0: e.clientX, y0: e.clientY, tx0: sv.tx, ty0: sv.ty, w0: w, onSheet: !!(e.target && e.target.closest && e.target.closest('[data-role=sheet]')) };
-  if (!ro) gg.lp = setTimeout(() => { if (gesture === gg && !gg.panMoved) { gesture = { type: 'marquee', w0: gg.w0, w1: gg.w0, add: multiPick, cx: gg.x0, cy: gg.y0, dragged: false }; if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {} toast('범위를 끌어서 여러 개를 고르세요'); } }, 480);
+  if (!ro) gg.lp = setTimeout(() => { if (gesture === gg && !gg.panMoved) { gesture = { type: 'marquee', w0: gg.w0, w1: gg.w0, add: multiPick, cx: gg.x0, cy: gg.y0, dragged: false }; grabFx(); toast('범위를 끌어서 여러 개를 고르세요'); } }, 480);
   gesture = gg;
 });
 pc.addEventListener('pointermove', e => { rsDefer = true; try { onPcMove(e); } finally { rsDefer = false; } });
@@ -6764,7 +6784,7 @@ function endStudyPointer(e){
     if (g.soft && !g.panMoved && !cancelled) {
       clearSel(); selCard = null; rotMode = false; linkMode = false; studyUI();
       // 대지 빈 곳을 두 번 톡 → 대지와 격자 설정 창
-      if (g.onSheet && !isSketch() && !edRO()) { const now = performance.now(); if (lastTap.id === '__site' && now - lastTap.t < 380) { lastTap = { t: 0, id: null }; $('#setBtn').click(); } else lastTap = { t: now, id: '__site' }; }
+      if (g.onSheet && !isSketch() && !edRO()) { const now = performance.now(); if (lastTap.id === '__site' && now - lastTap.t < 450) { lastTap = { t: 0, id: null }; $('#setBtn').click(); } else lastTap = { t: now, id: '__site' }; }
     }
     return;
   }
@@ -6794,10 +6814,10 @@ function endStudyPointer(e){
     hideTag();
     if (!cancelled && g.b && Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) > 1e-6) {
       const si = g.si, ox = si >= 0 ? sheetOx(si) : 0, oy = si >= 0 ? sheetOy(si) : 0;
-      commit(() => { if (!Array.isArray(P.guides)) P.guides = []; P.guides.push({ a: [r2(g.a[0]), r2(g.a[1])], b: [r2(g.b[0]), r2(g.b[1])] }); });
+      commit(() => { if (!Array.isArray(P.guides)) P.guides = []; P.guides.push({ a: [r2(g.a[0]), r2(g.a[1])], b: [r2(g.b[0]), r2(g.b[1])], m: 1 }); }); // 끌어서 만든 자는 붉은 치수가 남아요
       if (rulersArr.length === 1) tip('xline1', '보조선을 그었어요 · 도형을 옮기거나 그릴 때 이 선에 붙어요 · 작업과 같이 저장돼요 · 점 옆 × 로 지워요');
       if (rulersArr.length === 8) toast('보조선은 8개까지예요. 점 옆 × 로 지울 수 있어요');
-      setTool('select'); studyUI(); // 다 그으면 선택으로
+      setTool('select'); selRuler = rulersArr.length - 1; studyUI(); // 다 그으면 선택으로 · 방금 그은 자를 골라 둠(바로 지울 수 있게)
     } else if (!cancelled) { rulerPend = { si: g.si, a: g.a, cur: null }; tip('ruler2', '보조선 자: 다른 한 점을 클릭하면 그어져요 · Esc 취소'); } // 끌지 않고 눌렀다 떼면: 다음 클릭까지 기다림
     renderStudy(); return;
   }
@@ -6894,7 +6914,7 @@ pc.addEventListener('pointercancel', endStudyPointer);
 let lastCardTap = { t: 0, id: null };
 function cardTap(cid){
   const now = performance.now();
-  if (lastCardTap.id === cid && now - lastCardTap.t < 380) { lastCardTap = { t: 0, id: null }; openCardLightbox(cid); return; }
+  if (lastCardTap.id === cid && now - lastCardTap.t < 450) { lastCardTap = { t: 0, id: null }; openCardLightbox(cid); return; }
   lastCardTap = { t: now, id: cid }; studyUI();
 }
 function openCardLightbox(cid){
@@ -6928,7 +6948,7 @@ function setMultiPick(on){
 }
 function tapCheck(id){
   const now = performance.now();
-  if (lastTap.id === id && now - lastTap.t < 380) { lastTap = { t: 0, id: null }; if (edRO()) setTimeout(() => showShapeInfo(id), 0); else openLabelEd(id); return; }
+  if (lastTap.id === id && now - lastTap.t < 450) { lastTap = { t: 0, id: null }; if (edRO()) setTimeout(() => showShapeInfo(id), 0); else openLabelEd(id); return; }
   lastTap = { t: now, id };
 }
 pc.addEventListener('wheel', e => {
@@ -7087,7 +7107,7 @@ function delPolyVertex(){
   const { W, C } = polyWorld(b), i = polySelV; W.splice(i, 1); C.splice(i, 1); if (i > 0) C[i - 1] = null; else C[C.length - 1] = null;
   commit(() => { const x = getBox(sel); if (x) setPolyWorld(x, W, C); }); polySelV = null; studyUI();
 }
-function setTool(t){ x4Cancel(); if (t === 'stretch') tip('stretch', '늘이기(S): 도형의 변이나 동선 끝을 잡고 끌면 늘이고 줄여요 · Alt = 격자 없이 · 다시 S = 선택'); tool = t; sizeMode = null; if (t !== 'poly') polyDraft = null; if (t === 'poly') tip('poly', '눌러서 꼭짓점을 찍어요 · 첫 점을 다시 누르거나 두 번 누르면 완성 · Esc로 취소'); if (t !== 'select') { if (multiPick) setMultiPick(false); rotMode = false; } if (t === 'outer') toast('점선 테두리를 가로질러 선을 그어 보세요. 각지게 그리면 직각, 둥글게 그리면 둥글게, 원·반원을 따라 그리면 그 곡선대로 꺾여요'); if (t === 'site') toast('대지경계선을 손으로 그리고 시작점까지 이어 주세요'); studyUI(); }
+function setTool(t){ x4Cancel(); if (t === 'eraser') tip('eraser', '지우개(E): 맞붙은 두 도형 사이의 선을 누르면 한 도형으로 합쳐요 · 다시 E = 선택'); if (t === 'stretch') tip('stretch', '늘이기(S): 도형의 변이나 동선 끝을 잡고 끌면 늘이고 줄여요 · Alt = 격자 없이 · 다시 S = 선택'); tool = t; sizeMode = null; if (t !== 'poly') polyDraft = null; if (t === 'poly') tip('poly', '눌러서 꼭짓점을 찍어요 · 첫 점을 다시 누르거나 두 번 누르면 완성 · Esc로 취소'); if (t !== 'select') { if (multiPick) setMultiPick(false); rotMode = false; } if (t === 'outer') toast('점선 테두리를 가로질러 선을 그어 보세요. 각지게 그리면 직각, 둥글게 그리면 둥글게, 원·반원을 따라 그리면 그 곡선대로 꺾여요'); if (t === 'site') toast('대지경계선을 손으로 그리고 시작점까지 이어 주세요'); studyUI(); }
 document.querySelectorAll('#stools [data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 $('#zoomBtn').onclick = () => fitSheet(activeIdx(), true);
 $('#snapBtn').onclick = () => { studySnap = !studySnap; try { localStorage.setItem('mass-study-snap', studySnap ? 'on' : 'off'); } catch (e) {} studyUI(); toast(studySnap ? `격자가 보이고 반 칸(${f2(P.grid / 2)}m)씩 맞춰져요` : '격자 없이 자유롭게 움직여요'); };
@@ -7495,6 +7515,7 @@ function renderCtx(){
   const trash = fn => ibtn(IC.trash, '삭제', fn, 'trash');
   const togglePop = kind => { popKind = popKind === kind ? null : kind; popFor = selKey(); renderCtx(); renderPop(); };
   const selC = !flowEdit && selCard ? P.cards.find(x => x.id === selCard) : null;
+  if (!flowEdit && !selC && rulerCtx(ctx, btn, trash)) return; // 보조선 자를 골랐을 때
   if (selC) {
     ctx.hidden = false;
     const tb = selC.target ? getBox(selC.target) : null;
@@ -7685,6 +7706,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space' && e.target === document.body) { if (!spaceDown) spaceUsed = false; spaceDown = true; e.preventDefault(); }
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) { spaceDown = true; spaceUsed = true; return; } // 스케치업 H: 누르고 있는 동안 화면 이동
+  if (selRuler != null && rulersArr[selRuler] && !selSet.size && (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Escape') && !edRO()) { e.preventDefault(); if (e.key === 'Escape') { selRuler = null; studyUI(); renderStudy(); } else rulerDel(selRuler); return; }
   if (e.key === 'Escape' && (x4Cancel() || (tool === 'stretch' && !selSet.size && (setTool('select'), true)))) return; // 기다리던 네모 고르기 취소 · 늘이기 끝
   if (e.key === 'Escape' && fbEdit) { exitFb(); return; }
   if (e.key === 'Enter' && polyDraft) { e.preventDefault(); finishPoly(); return; }
@@ -7701,6 +7723,7 @@ window.addEventListener('keydown', e => {
     if (k === 'p' && one) return; // 2D에는 도형 수정 모드가 없어요 (손잡이로 바로)
     if (k === 'q' && one) { rotMode = !rotMode; sizeMode = null; studyUI(); return; }
     if (k === 'e' && (selSet.size || selCard)) { e.preventDefault(); if (selCard) removeCard(selCard); else act('del'); return; }
+    if (k === 'e' && !e.shiftKey && !e.altKey) { setTool(tool === 'eraser' ? 'select' : 'eraser'); return; } // E 지우개 (고른 게 없을 때)
     if (k === 'z') { e.shiftKey ? fitAll() : fitSheet(activeIdx(), true); return; }
     if (k === 'g' && selSet.size > 1) { act('group'); return; }
     if (k === 't') { setTool(e.shiftKey ? 'text' : 'ruler'); return; }
@@ -8294,7 +8317,7 @@ async function boot(){
   if (localMode) { n.hidden = false; n.textContent = window.MS_DIAG ? window.MS_DIAG : window.MS_GH ? '공유 저장소에 연결되지 않아 이 브라우저에만 저장돼요. index.html 위쪽의 Supabase 연결 정보를 확인하고, 인터넷 연결을 확인해 주세요.' : '공유 저장소에 연결되지 않아 이 브라우저에만 저장돼요. claude.ai에 로그인한 상태로 열면 조원들과 팀 공유·댓글·레퍼런스를 쓸 수 있어요.'; }
   else if (readOnly) { n.hidden = false; n.textContent = '보기 전용으로 열렸어요. 내 작업을 만들려면 공유한 사람에게 편집 권한을 요청하세요.'; }
   $('#pngBtn').hidden = !downloads;
-  startHome(); startRefs();
+  startHome(); startRefs(); loadPrefs();
   route();
   if (window.MS_AFTER === 'project' && !localMode && !readOnly) { homeTab = 'team'; go('team'); setTimeout(createProject, 400); } // 소개 페이지의 '새 프로젝트 만들기'
   // 초대 링크(…?code=코드)로 들어오면 바로 참여할지 물어봄
@@ -8388,7 +8411,7 @@ function openKeys3d(first){
     m.querySelectorAll('.kopt').forEach(b => b.onclick = () => { m.dataset.pick = b.dataset.k; m.querySelectorAll('.kopt').forEach(x => x.classList.toggle('on', x === b)); });
     $('#kmCancel').onclick = () => { m.hidden = true; };
     $('#kmOk').onclick = () => {
-      keys3d = m.dataset.pick === 'sketchup' ? 'sketchup' : 'mobile'; try { localStorage.setItem('mass-3d-keys', keys3d); } catch (e) {}
+      keys3d = m.dataset.pick === 'sketchup' ? 'sketchup' : 'mobile'; try { localStorage.setItem('mass-3d-keys', keys3d); } catch (e) {} savePrefs();
       m.hidden = true; applyKeys(); refreshUI(); toast(keys3d === 'sketchup' ? '전문가 조작(SketchUp 방식)으로 바꿨어요' : '기본 조작으로 바꿨어요');
     };
   }
@@ -8698,7 +8721,7 @@ document.addEventListener('pointerdown', e => {
    전문가 조작(마우스만): 휠 클릭 끌기 = 화면 이동 · 빈 곳 클릭 → 다시 클릭 = 네모 고르기 · 빈 곳 끌기 = 올가미 고르기
    늘이기(S): 도형의 변이나 동선 끝을 잡고 끌면 늘이고 줄여요 */
 let keys2d = (() => { try { return localStorage.getItem('mass-2d-keys') || ''; } catch (e) { return ''; } })();
-let x4Asked = false, winPend = null, lassoNow = null, x4Hover = null, rulerPend = null;
+let x4Asked = false, winPend = null, lassoNow = null, x4Hover = null, rulerPend = null, selRuler = null;
 function sKeysEff(){ return keys2d === 'expert' ? 'expert' : 'basic'; }
 function x4Expert(e){ return sKeysEff() === 'expert' && (!e || e.pointerType === 'mouse'); }
 function openKeys2d(first){
@@ -8715,7 +8738,7 @@ function openKeys2d(first){
     m.querySelectorAll('.kopt').forEach(b => b.onclick = () => { m.dataset.pick = b.dataset.k; m.querySelectorAll('.kopt').forEach(x => x.classList.toggle('on', x === b)); });
     $('#k2Cancel').onclick = () => { m.hidden = true; };
     $('#k2Ok').onclick = () => {
-      keys2d = m.dataset.pick === 'expert' ? 'expert' : 'basic'; try { localStorage.setItem('mass-2d-keys', keys2d); } catch (e) {}
+      keys2d = m.dataset.pick === 'expert' ? 'expert' : 'basic'; try { localStorage.setItem('mass-2d-keys', keys2d); } catch (e) {} savePrefs();
       m.hidden = true; x4Cancel(); refreshUI(); x4Label(); toast(keys2d === 'expert' ? '스터디를 전문가 조작(CAD 방식)으로 바꿨어요' : '스터디를 기본 조작으로 바꿨어요');
     };
   }
@@ -8757,7 +8780,7 @@ function x4Draw(){
   }
   if (x4Hover) {
     const [a, b] = x4Hover.seg.map(([x, z]) => x4S(x, z));
-    h += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#d9480f" stroke-width="4" stroke-linecap="round" stroke-opacity=".85"/>`;
+    h += x4Hover.er ? `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fbf8f1" stroke-width="7" stroke-linecap="round"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#c4452f" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/>` : `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#d9480f" stroke-width="4" stroke-linecap="round" stroke-opacity=".85"/>`;
     if (x4Hover.end) h += `<circle cx="${b[0]}" cy="${b[1]}" r="6" fill="#fff" stroke="#d9480f" stroke-width="2.2"/>`;
   }
   v.innerHTML = h;
@@ -8765,7 +8788,7 @@ function x4Draw(){
 { const _rsn = renderStudyNow; renderStudyNow = function(){ _rsn(); try { x4Draw(); x4First(); x4Label(); } catch (e) {} }; }
 function x4Label(){ const kb = $('#keysBtn'); if (kb && uiMode === 'study') { const t = `조작 방식 · ${sKeysEff() === 'expert' ? '전문가' : '기본'}`; if (kb.textContent !== t) kb.textContent = t; } }
 function x4First(){ // 처음 스터디를 열 때 한 번: 마우스가 있는 기기에서만 조작 방식 고르기
-  if (x4Asked || keys2d || uiMode !== 'study' || !P || !hasMouse() || $('#editView').hidden) return;
+  if (x4Asked || keys2d || !prefsReady || uiMode !== 'study' || !P || !hasMouse() || $('#editView').hidden) return;
   x4Asked = true; setTimeout(() => { if (!keys2d && uiMode === 'study' && $('#keysModal')?.hidden !== false) openKeys2d(true); }, 400);
 }
 function x4Cancel(){ const had = !!(winPend || lassoNow || x4Hover || rulerPend); winPend = null; lassoNow = null; x4Hover = null; rulerPend = null; x4Draw(); return had; }
@@ -8862,10 +8885,16 @@ function x4Down(e, w, role, id, ro){
     if (Math.hypot(b[0] - pd.a[0], b[1] - pd.a[1]) > 1e-6) {
       commit(() => { if (!Array.isArray(P.guides)) P.guides = []; P.guides.push({ a: [r2(pd.a[0]), r2(pd.a[1])], b: [r2(b[0]), r2(b[1])] }); });
       if (rulersArr.length === 1) tip('xline1', '보조선을 그었어요 · 도형을 옮기거나 그릴 때 이 선에 붙어요 · 작업과 같이 저장돼요 · 점 옆 × 로 지워요');
-      setTool('select'); studyUI();
+      setTool('select'); selRuler = rulersArr.length - 1; studyUI();
     }
     gesture = { type: 'none' }; return true;
   }
+  if (selRuler != null && role !== 'ruler') { selRuler = null; if (!role && tool === 'select') renderCtx(); }
+  if (role === 'ruler' && e.button === 0 && !ro && tool === 'select') {
+    const re_ = e.target.closest ? e.target.closest('[data-role=ruler]') : null; if (!re_) return false;
+    setSel([]); selCard = null; selCards = new Set(); selRuler = Number(re_.dataset.ri); gesture = { type: 'none' }; studyUI(); renderStudy(); return true;
+  }
+  if (tool === 'eraser' && e.button === 0 && !ro) { const t = eraseFind(w, e.pointerType !== 'mouse'); if (!t) return false; x4Hover = null; eraseMerge(t.A, t.B); gesture = { type: 'none' }; return true; }
   if (winPend) {
     if (e.button === 1) return false; // 휠 클릭: 화면 이동은 그대로 (네모는 계속 따라와요)
     if (e.button === 2) { x4Cancel(); gesture = { type: 'none' }; return true; }
@@ -8927,7 +8956,11 @@ pc.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse' || uiMode !== 'study' || !P) return;
   if (winPend) { winPend.cur = toWorld(e); x4Draw(); }
   if (rulerPend) { rulerPend.cur = rulerB(rulerPend.a, toWorld(e), e.shiftKey, e.altKey); x4Draw(); }
-  if (tool === 'stretch' && !gesture && !edRO()) {
+  if (tool === 'eraser' && !gesture && !edRO()) {
+    const t = eraseFind(toWorld(e), false), key = t ? 'er' + t.seg.flat().join(',') : '';
+    if (key !== (x4Hover ? x4Hover.key : '')) { x4Hover = t ? { seg: t.seg, end: false, key, er: true } : null; x4Draw(); }
+    pc.style.cursor = t ? 'cell' : '';
+  } else if (tool === 'stretch' && !gesture && !edRO()) {
     const t = x4Find(toWorld(e), false), key = t ? t.seg.flat().join(',') : '';
     if (key !== (x4Hover ? x4Hover.key : '')) { x4Hover = t ? { seg: t.seg, end: t.kind === 'fend', key } : null; x4Draw(); }
     pc.style.cursor = t ? 'crosshair' : '';
@@ -9029,6 +9062,189 @@ function quietTips(){ return expertNow() || (APP_T0 ? Date.now() - APP_T0 > 10 *
 
 /* 프로젝트 화면: 보기(전체·고정…) 버튼을 설명 글 오른쪽에 붙여 빈 줄을 없앰 */
 { const tw = $('#tfWrap'), td = $('#tabDesc'); if (tw && td && td.parentNode) { const row = document.createElement('div'); row.className = 'descrow'; td.parentNode.insertBefore(row, td); row.append(td, tw); tw.classList.add('inl'); } }
+
+/* 보조선 자: 끌어 만든 자는 붉은 치수 · 누르면 골라서 아래 창(치수 보이기·지우기) */
+function rulerExtra(r, i, px){
+  let h = '';
+  if (r.m) h += rulerLine(r.a, r.b, px, null);
+  if (i === selRuler) h += `<line x1="${r3(r.a[0])}" y1="${r3(r.a[1])}" x2="${r3(r.b[0])}" y2="${r3(r.b[1])}" stroke="#23857f" stroke-opacity=".45" stroke-width="${r3(px(6))}" stroke-linecap="round" pointer-events="none"/><circle cx="${r3(r.a[0])}" cy="${r3(r.a[1])}" r="${r3(px(5))}" fill="#fff" stroke="#23857f" stroke-width="${r3(px(2))}" pointer-events="none"/><circle cx="${r3(r.b[0])}" cy="${r3(r.b[1])}" r="${r3(px(5))}" fill="#fff" stroke="#23857f" stroke-width="${r3(px(2))}" pointer-events="none"/>`;
+  if (!edRO() && tool === 'select' && !flowEdit) h += `<line x1="${r3(r.a[0])}" y1="${r3(r.a[1])}" x2="${r3(r.b[0])}" y2="${r3(r.b[1])}" stroke="transparent" stroke-width="${r3(px(14))}" stroke-linecap="round" data-role="ruler" data-ri="${i}" style="cursor:pointer"><title>보조선 자 · 눌러서 고르기</title></line>`;
+  return h;
+}
+function rulerCtx(ctx, btn, trash){
+  const r = selRuler != null && !selSet.size && !selCard ? rulersArr[selRuler] : null;
+  if (!r || edRO()) { if (selRuler != null && !rulersArr[selRuler]) selRuler = null; return false; }
+  ctx.hidden = false;
+  const L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+  const lb = document.createElement('span'); lb.className = 'lbl'; lb.style.padding = '0 6px'; lb.textContent = '보조선 자'; ctx.appendChild(lb);
+  const hn = document.createElement('span'); hn.className = 'lbl'; hn.style.padding = '0 6px'; hn.textContent = isSketch() ? `${f2(L)}m` : `${cellsStr(L)}칸 · ${f2(L)}m`; ctx.appendChild(hn);
+  btn(r.m ? '치수 숨기기' : '치수 보이기', () => { const i = selRuler; commit(() => { const g = P.guides[i]; if (g) { if (g.m) delete g.m; else g.m = 1; } }); selRuler = i; studyUI(); });
+  trash(() => rulerDel(selRuler));
+  return true;
+}
+function rulerDel(i){ if (i == null) return; commit(() => { if (Array.isArray(P.guides)) P.guides.splice(i, 1); }); selRuler = null; studyUI(); renderStudy(); if (!quietTips()) toast('보조선을 지웠어요', { label: '되돌리기', fn: undo }); }
+
+/* 지우개: 맞붙은 두 도형 사이 선을 누르면 한 도형으로 합침 (직각 도형끼리) */
+function eraseFind(w, touch){
+  const tol = (touch ? 22 : 12) / sv.k, cand = [];
+  for (const b of P.boxes) {
+    if (b.kind !== 'solid' || b.lock) continue;
+    const si = boxSheetIdx(b); if (!sheetVis(si)) continue;
+    const ox = sheetOx(si), oy = sheetOy(si), pts = worldPts(b).map(([x, z]) => [x + ox, z + oy]);
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], c = pts[(i + 1) % pts.length], vx = c[0] - a[0], vz = c[1] - a[1], L2 = vx * vx + vz * vz; if (L2 < 1e-9) continue;
+      const t = ((w.x - a[0]) * vx + (w.z - a[1]) * vz) / L2; if (t < -0.02 || t > 1.02) continue;
+      const d = Math.abs((w.x - a[0]) * vz - (w.z - a[1]) * vx) / Math.sqrt(L2);
+      if (d < tol) cand.push({ b, si, a, c, d });
+    }
+  }
+  cand.sort((p, q) => p.d - q.d);
+  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+    const P1 = cand[i], P2 = cand[j]; if (P1.b === P2.b || P1.si !== P2.si) continue;
+    const L = Math.hypot(P1.c[0] - P1.a[0], P1.c[1] - P1.a[1]), ux = (P1.c[0] - P1.a[0]) / L, uz = (P1.c[1] - P1.a[1]) / L;
+    const off = q => Math.abs((q[0] - P1.a[0]) * uz - (q[1] - P1.a[1]) * ux);
+    if (off(P2.a) > 1e-3 || off(P2.c) > 1e-3) continue; // 같은 선 위가 아니면
+    const tr = (P2.a[0] - P1.a[0]) * ux + (P2.a[1] - P1.a[1]) * uz, ts = (P2.c[0] - P1.a[0]) * ux + (P2.c[1] - P1.a[1]) * uz;
+    const t0 = Math.max(0, Math.min(tr, ts)), t1 = Math.min(L, Math.max(tr, ts)); if (t1 - t0 < 0.05) continue; // 모서리 한 점만 닿으면 안 됨
+    return { A: P1.b, B: P2.b, seg: [[P1.a[0] + ux * t0, P1.a[1] + uz * t0], [P1.a[0] + ux * t1, P1.a[1] + uz * t1]] };
+  }
+  return null;
+}
+function eraseMerge(A, B){
+  const no = msg => { toast(msg); renderStudy(); return false; };
+  if (A.lv !== B.lv) return no('같은 층에서 시작하는 도형끼리만 합칠 수 있어요');
+  const PA = worldPts(A), PB = worldPts(B), ortho = pts => pts.every((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.abs(p[0] - q[0]) < 1e-6 || Math.abs(p[1] - q[1]) < 1e-6; });
+  if (A.cps || B.cps || !ortho(PA) || !ortho(PB)) return no('직각으로 된 도형(사각형·직각 다각형)끼리만 합칠 수 있어요');
+  const all = [...PA, ...PB].flat();
+  const q = [1.5, 0.75, 0.5, 0.25, 0.1, 0.05, 0.01].find(q => all.every(v => Math.abs(v / q - Math.round(v / q)) < 1e-4)) || 0.01;
+  const xs = [...PA, ...PB].map(p => p[0]), zs = [...PA, ...PB].map(p => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs);
+  const nx = Math.round((Math.max(...xs) - x0) / q), nz = Math.round((Math.max(...zs) - z0) / q);
+  if (nx * nz > 250000) return no('너무 잘게 나뉜 도형이라 합칠 수 없어요');
+  const fill = new Uint8Array(nx * nz), at = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && fill[j * nx + i];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const c = [x0 + (i + .5) * q, z0 + (j + .5) * q]; if (x4In(PA, c) || x4In(PB, c)) fill[j * nx + i] = 1; }
+  const out = new Map(), key = (i, j) => i + ',' + j, add = (a, b) => { const k = key(...a); if (!out.has(k)) out.set(k, []); out.get(k).push(b); };
+  let ne = 0;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (!at(i, j)) continue;
+    if (!at(i, j - 1)) { add([i, j], [i + 1, j]); ne++; }
+    if (!at(i + 1, j)) { add([i + 1, j], [i + 1, j + 1]); ne++; }
+    if (!at(i, j + 1)) { add([i + 1, j + 1], [i, j + 1]); ne++; }
+    if (!at(i - 1, j)) { add([i, j + 1], [i, j]); ne++; }
+  }
+  const first = out.keys().next().value; if (!first) return no('합칠 수 없어요');
+  const loop = []; let cur = first.split(',').map(Number), used = 0;
+  while (used <= ne) { loop.push(cur); const nx_ = out.get(key(...cur)); if (!nx_ || !nx_.length) break; cur = nx_.pop(); used++; if (key(...cur) === first) break; }
+  if (used !== ne) return no('합치면 가운데 구멍이 생기거나 떨어진 모양이라 합칠 수 없어요');
+  const pts = loop.filter((p, i) => { const a = loop[(i - 1 + loop.length) % loop.length], c = loop[(i + 1) % loop.length]; return !((a[0] === p[0] && p[0] === c[0]) || (a[1] === p[1] && p[1] === c[1])); }).map(([i, j]) => [r3n(x0 + i * q), r3n(z0 + j * q)]);
+  if (pts.length < 4) return no('합칠 수 없어요');
+  const big = shapeArea(A) >= shapeArea(B) ? A : B, small = big === A ? B : A;
+  let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity; for (const [x, z] of pts) { bx0 = Math.min(bx0, x); bz0 = Math.min(bz0, z); bx1 = Math.max(bx1, x); bz1 = Math.max(bz1, z); }
+  const bw = bx1 - bx0, bd = bz1 - bz0, src = { ...big }; delete src.cps; delete src.ang;
+  const rect = pts.length === 4;
+  const nb = normBox({ ...src, id: uid(), shape: rect ? 'rect' : 'poly', x: r3n(bx0), z: r3n(bz0), w: r3n(bw), d: r3n(bd), ...(rect ? {} : { pts: pts.map(([x, z]) => [r3n((x - bx0) / bw), r3n((z - bz0) / bd)]) }) }, P.grid);
+  if (rect) delete nb.pts;
+  const dp = doorAbs([A.id, B.id]), gone = new Set([A.id, B.id]);
+  commit(() => {
+    P.boxes = P.boxes.filter(b => !gone.has(b.id)); P.boxes.push(nb);
+    for (const c of P.cards || []) if (gone.has(c.target)) c.target = nb.id;
+    const R = boxRing(nb), drop = new Set();
+    for (const it of dp) {
+      const dr = (P.doors || []).find(d => d.id === it.id); if (!dr) continue;
+      let best = null;
+      for (let e = 0; e < R.pts.length; e++) { const a = R.pts[e], c = R.pts[(e + 1) % R.pts.length], seg = R.L[e + 1] - R.L[e] || 1, ux = (c[0] - a[0]) / seg, uz = (c[1] - a[1]) / seg, t = Math.max(0, Math.min(seg, (it.p[0] - a[0]) * ux + (it.p[1] - a[1]) * uz)), d = Math.hypot(a[0] + ux * t - it.p[0], a[1] + uz * t - it.p[1]); if (!best || d < best.d) best = { e, t, seg, d }; }
+      if (!best || best.d > 0.2) { drop.add(dr.id); continue; } // 지운 선 위에 있던 문은 없앰
+      dr.box = nb.id; dr.e = best.e; dr.ae = false; dr.o = r3(best.t); dr.u = r3(best.t / best.seg);
+    }
+    for (const d of P.doors || []) if (gone.has(d.box)) drop.add(d.id);
+    if (drop.size) P.doors = P.doors.filter(d => !drop.has(d.id));
+    setSel([nb.id], nb.id);
+  });
+  studyUI();
+  const diffH = (A.fl !== B.fl || (A.h || 0) !== (B.h || 0)) ? ` · 높이는 큰 도형(${big.label || '이름 없음'}) 기준` : '';
+  toast(`한 도형으로 합쳤어요 · ${f1(shapeArea(nb))}㎡${diffH}`, { label: '되돌리기', fn: undo });
+  return true;
+}
+
+
+/* 3D: 지우기 버튼을 편집 창 맨 위(제목 줄)로 */
+{ const del = document.querySelector('#insp [data-act=del]'), hd = $('#inspHead'), ix = $('#inspClose'); if (del && hd) { hd.insertBefore(del, ix || null); del.classList.add('hdel'); } }
+/* 3D 손잡이: 도형 뒤에 가려져도 보이게 — 가려진 부분은 옅고 밝게(뒤에 있다는 표시) */
+function addHandleGhosts3(){
+  const list = [];
+  handleG.traverse(o => { if (o.isMesh && !o.userData.handle && !o.userData.ghost && o.material && o.material !== hitMat && o.material.visible !== false) list.push(o); });
+  for (const o of list) {
+    o.material.depthWrite = false; // 손잡이끼리는 서로 가리지 않게 (가려진 표시는 도형에만)
+    const gm = o.material.clone(); gm.transparent = true; gm.opacity = 0.42; gm.depthWrite = false; gm.depthTest = true;
+    if (THREE.GreaterDepth !== undefined) gm.depthFunc = THREE.GreaterDepth; // 앞에 다른 게 있을 때만 그려요
+    if (gm.color && gm.color.lerp) gm.color = gm.color.clone().lerp(new THREE.Color(0xffffff), 0.45);
+    const gh = new THREE.Mesh(o.geometry, gm); gh.userData.ghost = true; gh.userData.ownMat = true; gh.raycast = () => {};
+    gh.position.copy(o.position); gh.rotation.copy(o.rotation); gh.scale.copy(o.scale); gh.renderOrder = (o.renderOrder || 0) + 20;
+    if (o.parent) o.parent.add(gh);
+  }
+}
+
+/* ---------- 조작 방식: 계정에 저장해서 다른 기기에서도 처음 한 번만 묻기 ---------- */
+var prefsReady = false;
+const prefsPath = () => `data/users/${me}/_prefs/ui`;
+async function loadPrefs(){
+  if (!store || localMode || readOnly || !me) { prefsReady = true; return; }
+  try {
+    const d = await store.getDoc(prefsPath());
+    if (d && (d.keys2d === 'basic' || d.keys2d === 'expert')) { keys2d = d.keys2d; try { localStorage.setItem('mass-2d-keys', keys2d); } catch (e) {} }
+    if (d && (d.keys3d === 'mobile' || d.keys3d === 'sketchup')) { keys3d = d.keys3d; try { localStorage.setItem('mass-3d-keys', keys3d); } catch (e) {} try { applyKeys(); } catch (e) {} }
+    if (!d && (keys2d || keys3d)) savePrefs(); // 이 기기에서 이미 골랐으면 계정에도 올려 둠
+  } catch (e) {}
+  prefsReady = true;
+  try { if (P && uiMode === 'study') x4First(); refreshUI(); } catch (e) {}
+}
+async function savePrefs(){
+  if (!store || localMode || readOnly || !me) return;
+  try { await store.save(prefsPath(), { keys2d: keys2d || '', keys3d: keys3d || '', at: Date.now() }); } catch (e) {}
+}
+
+/* ---------- 꾹 눌러 잡혔을 때: 진동 대신 화면에 바로 표시 (손가락 자리에 고리 + 잡힌 도형 테두리 색) ---------- */
+let lastPtr = { x: 0, y: 0 };
+addEventListener('pointerdown', e => { lastPtr = { x: e.clientX, y: e.clientY }; }, true);
+addEventListener('pointermove', e => { if (e.buttons || e.pointerType !== 'mouse') lastPtr = { x: e.clientX, y: e.clientY }; }, true);
+function grabFx(){
+  const r = document.createElement('div'); r.className = 'grabfx'; r.style.left = lastPtr.x + 'px'; r.style.top = lastPtr.y + 'px';
+  document.body.appendChild(r); setTimeout(() => r.remove(), 600);
+  document.body.classList.add('held');
+}
+const unHold = () => document.body.classList.remove('held');
+addEventListener('pointerup', unHold, true); addEventListener('pointercancel', unHold, true);
+
+/* ---------- 펜슬을 대고 있는 동안·뗀 직후 0.6초는 손가락(손바닥) 터치를 무시 ---------- */
+{
+  let penOn = 0, penUpAt = 0; const touches = new Map(), GUARD = 600;
+  const onCanvas = t => !!(t && t.closest && t.closest('#pc, #cv'));
+  const guard = () => penOn > 0 || performance.now() - penUpAt < GUARD;
+  addEventListener('pointerdown', e => {
+    if (e.pointerType === 'pen') {
+      penOn++;
+      for (const [id, t] of touches) { // 손바닥이 먼저 닿아 있었으면 그 조작은 취소 (옮기던 건 원래대로)
+        try { t.el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: id, pointerType: 'touch', clientX: t.x, clientY: t.y, bubbles: true, isPrimary: false })); } catch (err) {}
+      }
+      touches.clear(); return;
+    }
+    if (e.pointerType === 'touch' && onCanvas(e.target)) {
+      if (guard()) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      touches.set(e.pointerId, { el: e.target.closest('#pc, #cv'), x: e.clientX, y: e.clientY });
+    }
+  }, true);
+  const drop = e => {
+    if (e.pointerType === 'pen') { penOn = Math.max(0, penOn - 1); penUpAt = performance.now(); return; }
+    if (e.pointerType === 'touch') { if (!touches.has(e.pointerId) && onCanvas(e.target) && e.isTrusted) { e.stopImmediatePropagation(); } touches.delete(e.pointerId); }
+  };
+  addEventListener('pointerup', drop, true); addEventListener('pointercancel', e => { if (e.isTrusted) drop(e); }, true);
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch' || !e.isTrusted) return;
+    if (touches.has(e.pointerId)) { const t = touches.get(e.pointerId); t.x = e.clientX; t.y = e.clientY; return; }
+    if (onCanvas(e.target) && guard()) e.stopImmediatePropagation(); // 무시한 손가락의 움직임도 막음
+  }, true);
+  // 손가락 터치 이벤트(touch*)로 움직이는 화면도 같은 기준으로
+  for (const t of ['touchstart', 'touchmove']) addEventListener(t, e => { if (guard() && onCanvas(e.target) && [...e.touches].every(x => x.touchType !== 'stylus')) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+}
 
 // 3D 여러 개 선택 중 안내 막대: 몇 개 골랐는지 · 모두 풀기 · 끝내기
 function upd3Pill(){
