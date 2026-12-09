@@ -2453,6 +2453,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+const DBL_MS = 600; // 두 번 톡 판정 시간 (450 → 600ms, 조작감 개선)
 const $ = s => document.querySelector(s);
 const COLORS = ['#f4f2ec','#c9ccd1','#d9bd8f','#a9c6e3','#b9cba6','#e6b8a6','#5c6168'];
 const SHAPES = ['rect','circle','semi','quarter','tri','rtri','poly'];
@@ -5195,8 +5196,8 @@ function onTap(e){
     else {
       const b = getBox(h.object.userData.id), grp = groupOf(b).map(x => x.id), now = performance.now();
       if (editTap3 && !edRO() && !e.shiftKey) { enterEdit3(b.id); return; }
-      if (!edRO() && tap3.id === b.id && now - tap3.t < 450 && tap3.prev.length === 1 && tap3.prev[0] === b.id) { tap3 = { id: null, t: 0, prev: [] }; enterEdit3(b.id); return; } // 고른 도형을 두 번 누르면 수정 모드
-      const dbl = tap3.id === b.id && now - tap3.t < 450 && tap3.prev.length && !tap3.prev.includes(b.id);
+      if (!edRO() && tap3.id === b.id && now - tap3.t < DBL_MS && tap3.prev.length === 1 && tap3.prev[0] === b.id) { tap3 = { id: null, t: 0, prev: [] }; enterEdit3(b.id); return; } // 고른 도형을 두 번 누르면 수정 모드
+      const dbl = tap3.id === b.id && now - tap3.t < DBL_MS && tap3.prev.length && !tap3.prev.includes(b.id);
       if (dbl) tap3Keep = tap3.prev;
       tap3 = { id: b.id, t: now, prev: dbl ? [] : [...selSet] };
       if (dbl) { setSel([...new Set([...tap3Prev(), ...grp])], b.id); toast(`${selSet.size}개 선택 · 두 번 누르거나 길게 누르면 더 고를 수 있어요`); } // 하나 고른 뒤 다른 도형을 두 번 누르면 같이 선택
@@ -5209,7 +5210,7 @@ function onTap(e){
         const again = selSet.size === grp.length && grp.every(id => selSet.has(id)) && sel === b.id;
         setSel(grp, b.id);
         if (again) { const ids = [...new Set(hitsAt(e).map(x => x.object.userData.id).filter(Boolean))], t0 = now; // 두 번 누르기(수정 모드)가 아니면 잠시 뒤 뒤쪽 상자로
-          if (ids.length > 1) setTimeout(() => { if (tap3.t !== t0 || sel !== b.id) return; const nx = ids[(ids.indexOf(b.id) + 1) % ids.length], nb = getBox(nx); if (!nb) return; setSel(groupOf(nb).map(x => x.id), nx); buildBoxes(); refreshUI(); tip('cycle3', `겹친 상자 ${ids.indexOf(nx) + 1}/${ids.length} · 한 번 더 누르면 다음 상자`); }, 400); }
+          if (ids.length > 1) setTimeout(() => { if (tap3.t !== t0 || sel !== b.id) return; const nx = ids[(ids.indexOf(b.id) + 1) % ids.length], nb = getBox(nx); if (!nb) return; setSel(groupOf(nb).map(x => x.id), nx); buildBoxes(); refreshUI(); tip('cycle3', `겹친 상자 ${ids.indexOf(nx) + 1}/${ids.length} · 한 번 더 누르면 다음 상자`); }, DBL_MS + 20); }
       }
     }
     buildBoxes(); refreshUI(); return;
@@ -5255,6 +5256,8 @@ window.addEventListener('keydown', e => {
     if (k === 'z' && e.shiftKey) { fitAll3(); return; } // 2D와 같게: Shift+Z = 전체 보기
     if (k === 'z') { if (edCam) exitEdit3(); setView(view); return; }
     if (k === 'o') { setView('persp'); return; }
+    if (k === '1' || k === '2' || k === '3') { if (edCam) exitEdit3(); const vb = document.querySelector(`#views button[data-v=${{ 1: 'plan', 2: 'elev', 3: 'iso' }[k]}]`); if (vb && !(k === '2' && view === 'elev')) vb.click(); return; } // 숫자키 시점: 1 평면 · 2 입면(정면) · 3 아이소(축측)
+    if (k === 'f') { fitAll3(); return; } // F = 맞춤(전체 보기)
     if (k === 'g' && selSet.size > 1) { act('group'); return; }
     if (e.key === 'Escape' && sizeMode) { exitEdit3(); return; }
     if (e.key === 'Escape' && multiPick) { multiPick = false; refreshUI(); return; } // 여러 개 선택 끝내기
@@ -6836,7 +6839,7 @@ pc.addEventListener('pointerdown', e => {
     const si = polyDraft ? polyDraft.si : sheetAt(w.x, w.z), ox = sheetOx(si), oy = sheetOy(si), p = [sn(w.x - ox), sn(w.z - oy)], now = performance.now();
     if (!polyDraft) { activeSheet = P.sheets[si].id; polyDraft = { si, pts: [p], t: now, cx: e.clientX, cy: e.clientY }; renderStudy(); return; }
     const f = polyDraft.pts[0], near = Math.hypot(p[0] - f[0], p[1] - f[1]) * sv.k < 16;
-    const dbl = now - polyDraft.t < 450 && Math.hypot(e.clientX - polyDraft.cx, e.clientY - polyDraft.cy) < 12;
+    const dbl = now - polyDraft.t < DBL_MS && Math.hypot(e.clientX - polyDraft.cx, e.clientY - polyDraft.cy) < 12;
     polyDraft.t = now; polyDraft.cx = e.clientX; polyDraft.cy = e.clientY;
     if ((near && polyDraft.pts.length >= 3) || (dbl && polyDraft.pts.length >= 3)) { finishPoly(); return; }
     const l = polyDraft.pts[polyDraft.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 1e-6) polyDraft.pts.push(p);
@@ -6845,7 +6848,7 @@ pc.addEventListener('pointerdown', e => {
   if (!ro && (role === 'pv' || role === 'pe' || role === 'pc') && sel && getBox(sel)?.shape === 'poly') { // 다각형 꼭짓점·변·곡선 손잡이
     const b = getBox(sel), i = Number(el.dataset.i), start = JSON.stringify(P), { W, C } = polyWorld(b), bi = boxSheetIdx(b);
     if (role === 'pe') { const n = W.length, a = W[i], c = W[(i + 1) % n], q = C[i], mid = q ? [(a[0] + 2 * q[0] + c[0]) / 4, (a[1] + 2 * q[1] + c[1]) / 4] : [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; W.splice(i + 1, 0, mid); C.splice(i, 1, null, null); setPolyWorld(b, W, C); polySelV = i + 1; gesture = { type: 'pvdrag', i: i + 1, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: true }; renderStudy(); studyUI(); return; }
-    if (role === 'pc') { const now = performance.now(); if (polyTap.k === 'c' + i && now - polyTap.t < 450) { polyTap = { k: '', t: 0 }; C[i] = null; commit(() => { const x = getBox(sel); if (x) setPolyWorld(x, W, C); }); gesture = { type: 'none' }; toast('곧은 변으로 되돌렸어요'); return; } polyTap = { k: 'c' + i, t: now }; gesture = { type: 'pcdrag', i, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: false }; return; }
+    if (role === 'pc') { const now = performance.now(); if (polyTap.k === 'c' + i && now - polyTap.t < DBL_MS) { polyTap = { k: '', t: 0 }; C[i] = null; commit(() => { const x = getBox(sel); if (x) setPolyWorld(x, W, C); }); gesture = { type: 'none' }; toast('곧은 변으로 되돌렸어요'); return; } polyTap = { k: 'c' + i, t: now }; gesture = { type: 'pcdrag', i, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: false }; return; }
     polySelV = i; gesture = { type: 'pvdrag', i, start, ox: sheetOx(bi), oy: sheetOy(bi), moved: false }; studyUI(); return;
   }
   if (!ro && tool === 'outer') {
@@ -6895,7 +6898,7 @@ pc.addEventListener('pointerdown', e => {
   if (!ro && e.shiftKey) { gesture = { type: 'marquee', w0: w, w1: w, add: true, cx: e.clientX, cy: e.clientY, dragged: false }; return; }
   // 빈 곳: 끌면 화면 이동, 꾹 누르고 끌면 범위 선택, 짧게 누르면 선택 해제
   const now = performance.now();
-  if (!ro && now - emptyTap.t < 450 && Math.hypot(e.clientX - emptyTap.x, e.clientY - emptyTap.y) < 24) { // 빈 곳 두 번 누르기: 끌면 범위 선택, 그냥 떼면 '여러 개 고르기'
+  if (!ro && now - emptyTap.t < DBL_MS && Math.hypot(e.clientX - emptyTap.x, e.clientY - emptyTap.y) < 24) { // 빈 곳 두 번 누르기: 끌면 범위 선택, 그냥 떼면 '여러 개 고르기'
     emptyTap.t = 0; gesture = { type: 'marquee', w0: w, w1: w, add: true, cx: e.clientX, cy: e.clientY, dragged: false, dbl: true }; return;
   }
   emptyTap = { t: now, x: e.clientX, y: e.clientY };
@@ -7105,7 +7108,7 @@ function endStudyPointer(e){
     if (g.soft && !g.panMoved && !cancelled) {
       clearSel(); selCard = null; rotMode = false; linkMode = false; studyUI();
       // 대지 빈 곳을 두 번 톡 → 대지와 격자 설정 창
-      if (g.onSheet && !isSketch() && !edRO()) { const now = performance.now(); if (lastTap.id === '__site' && now - lastTap.t < 450) { lastTap = { t: 0, id: null }; $('#setBtn').click(); } else lastTap = { t: now, id: '__site' }; }
+      if (g.onSheet && !isSketch() && !edRO()) { const now = performance.now(); if (lastTap.id === '__site' && now - lastTap.t < DBL_MS) { lastTap = { t: 0, id: null }; $('#setBtn').click(); } else lastTap = { t: now, id: '__site' }; }
     }
     return;
   }
@@ -7235,7 +7238,7 @@ pc.addEventListener('pointercancel', endStudyPointer);
 let lastCardTap = { t: 0, id: null };
 function cardTap(cid){
   const now = performance.now();
-  if (lastCardTap.id === cid && now - lastCardTap.t < 450) { lastCardTap = { t: 0, id: null }; openCardLightbox(cid); return; }
+  if (lastCardTap.id === cid && now - lastCardTap.t < DBL_MS) { lastCardTap = { t: 0, id: null }; openCardLightbox(cid); return; }
   lastCardTap = { t: now, id: cid }; studyUI();
 }
 function openCardLightbox(cid){
@@ -7269,7 +7272,7 @@ function setMultiPick(on){
 }
 function tapCheck(id){
   const now = performance.now();
-  if (lastTap.id === id && now - lastTap.t < 450) { lastTap = { t: 0, id: null }; if (edRO()) setTimeout(() => showShapeInfo(id), 0); else openLabelEd(id); return; }
+  if (lastTap.id === id && now - lastTap.t < DBL_MS) { lastTap = { t: 0, id: null }; if (edRO()) setTimeout(() => showShapeInfo(id), 0); else openLabelEd(id); return; }
   lastTap = { t: now, id };
 }
 pc.addEventListener('wheel', e => {
@@ -7779,7 +7782,7 @@ function studyBars(){
     if (s.id === activeSheet && !allView && !elevView) b.classList.add('on');
     b.onclick = () => {
       const now = performance.now();
-      if (!ro && tabTap.id === s.id && now - tabTap.t < 450) { tabTap = { id: null, t: 0 }; openSheetModal('edit', s.id); return; }
+      if (!ro && tabTap.id === s.id && now - tabTap.t < DBL_MS) { tabTap = { id: null, t: 0 }; openSheetModal('edit', s.id); return; }
       tabTap = { id: s.id, t: now }; fitSheet(i, true);
     };
     bar.appendChild(b);
@@ -9918,7 +9921,7 @@ function cycleStudy(id, cx, cy){
     const nx = stack[(stack.indexOf(id) + 1) % stack.length], nb = getBox(nx); if (!nb) return;
     setSel(groupOf(nb).map(x => x.id), nx); studyUI();
     tip('cycle', `겹친 도형 ${stack.indexOf(nx) + 1}/${stack.length} · 한 번 더 누르면 다음 도형`);
-  }, 400);
+  }, DBL_MS + 20);
 }
 
 // 작은 도형 고르기 도움: 화면에서 작은(짧은 변이 마우스 28px·손가락 44px 미만) 도형만, 반경 안에 '하나만' 있을 때 (옆 도형을 잘못 고르지 않게)
