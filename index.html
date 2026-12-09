@@ -985,6 +985,13 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-f
   .tbc > div{padding:5px 8px 6px}
   .stools .tgrp button{padding:0 11px;font-size:13.5px}
 }
+/* 3D 기즈모 모드 버튼 (화면 아래 가운데) */
+.gz3{position:absolute;transform:translateX(-50%);display:flex;gap:2px;padding:4px;background:rgba(251,250,246,.96);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:6}
+.gz3[hidden]{display:none}
+.gz3 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;height:50px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:11.5px;font-weight:600}
+.gz3 button.on{background:var(--ink);color:#fbfaf6}
+.gz3 button.dis{opacity:.35}
+body.study .gz3{display:none !important}
 /* ================= 3차 다듬기 ================= */
 .pen{border:0;background:none;color:var(--ink);width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;padding:0;cursor:pointer}
 .pen:hover{background:var(--sel-t)}
@@ -1732,6 +1739,12 @@ button:not(:disabled):active{transform:scale(.97)}
 .rcard.selmode{position:relative}
 @media (max-width:600px){.crumb{position:relative;padding-right:84px}.crumb #pjRename{position:absolute;right:40px;top:42px}.crumb #pjMore{position:absolute;right:0;top:42px}.trow{flex-wrap:wrap}.trac{width:100%;justify-content:flex-start}.htabs .side span{display:none}.htabs .side{padding:10px !important}}
 @media (prefers-reduced-motion:reduce){.toast,.modal .mbox,.plist,.emptyart .ea-sp{animation:none !important}.card,.pcard,.rcard,.newcard .half{transition:none}button:active{transform:none}}
+/* 프로젝트 탭 '새 프로젝트·새 폴더': 내 작업의 새 작업물 카드처럼 왼쪽 색 선 + 한 줄에 나란히 */
+#teamList .pnewstack{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+#teamList .pnewstack > .pcard.newp{border:1px solid var(--line);border-radius:6px;background:var(--sheet);box-shadow:inset 4px 0 0 var(--brick,#a3492f);min-height:84px;flex:none}
+#teamList .pnewstack > .pcard.newp.newf{box-shadow:inset 4px 0 0 var(--sage)}
+#teamList .pnewstack > .pcard.newp:hover{background:#fffdf7;border-color:var(--ink)}
+@media (max-width:560px){#teamList .pnewstack{grid-template-columns:1fr}}
 </style>
 <script type="importmap">
 {"imports":{
@@ -2085,6 +2098,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
       <div class="views" id="views2">
         <button id="lblModeBtn" title="상자 위 글자: 이름·설명 / 크기">글자: 이름·설명</button>
         <button id="edgeModeBtn" aria-pressed="false" title="상자를 반투명하게 하고 경계선을 또렷하게">경계선 보기</button>
+        <button id="groundBtn" aria-pressed="true" title="끄면 땅 면을 숨겨서 지하층이 그대로 보여요 (대지경계선·격자는 남아요)">땅 보이기</button>
       </div>
       </div>
     </div>
@@ -2941,7 +2955,22 @@ let projects = [], projLoaded = false, curProj = null, fbIndex = [];
 const projOf = id => projects.find(p => p.id === id);
 const isMember = p => !!p && (p.by === me || (p.members || []).includes(me));
 const fbCountFor = (owner, wid) => fbIndex.filter(f => f.owner === owner && f.wid === wid && f.n > 0).length;
-let drafts = [], teamIdx = [], examples = [], homeTab = 'mine', draftsLoaded = false, teamLoaded = false, exLoaded = false;
+// 기본 예시 (저장소에 예시가 없어도 늘 보이는 완성된 매스 하나): 지하 주차 + 1층 로비·카페 + 2층 열람실 + 3층 다목적실
+const BUILTIN_EX = { pid: 'sample-library', name: '예시 · 동네 작은 도서관', publishedAt: 1, siteW: 30, siteD: 24, grid: 3, floorH: 3, farLimit: 200, bcrLimit: 60,
+  boxes: [
+    { id: 'ex01', label: '주차장', cat: 'parking', x: 3, z: 3, w: 24, d: 18, lv: -1, fl: 1 },
+    { id: 'ex02', label: '로비', cat: 'public', x: 3, z: 6, w: 12, d: 9, lv: 0, fl: 1 },
+    { id: 'ex03', label: '카페', cat: 'room', x: 15, z: 6, w: 9, d: 9, lv: 0, fl: 1 },
+    { id: 'ex04', label: '계단·EV', cat: 'vertical', x: 24, z: 6, w: 3, d: 6, lv: -1, fl: 4 },
+    { id: 'ex05', label: '테라스', cat: 'outdoor', x: 15, z: 15, w: 9, d: 6, lv: 0, fl: 1 },
+    { id: 'ex06', label: '열람실', cat: 'room', x: 3, z: 6, w: 15, d: 9, lv: 1, fl: 1 },
+    { id: 'ex07', label: '세미나실', cat: 'room', x: 18, z: 6, w: 6, d: 9, lv: 1, fl: 1 },
+    { id: 'ex08', label: '보이드', cat: 'void', x: 9, z: 9, w: 3, d: 3, lv: 1, fl: 1 },
+    { id: 'ex09', label: '다목적실', cat: 'public', x: 6, z: 6, w: 12, d: 9, lv: 2, fl: 1 },
+    { id: 'ex10', label: '옥상정원', cat: 'outdoor', x: 18, z: 6, w: 6, d: 9, lv: 2, fl: 1 }
+  ] };
+const withBuiltinEx = arr => arr.some(e => e.pid === BUILTIN_EX.pid) ? arr : [...arr, BUILTIN_EX];
+let drafts = [], teamIdx = [], examples = [BUILTIN_EX], homeTab = 'mine', draftsLoaded = false, teamLoaded = false, exLoaded = false;
 let trashDrafts = [], trashProjects = [], selMode = null, selIds = new Set(), rowOpen = {}, pinsBy = {};
 let searchQ = '', pins = {}, teamFilter = 'all';
 const pinKey = () => curProj || '_root';
@@ -3017,7 +3046,7 @@ function startHome(){
     store.watchDoc(pfPath(), d => { pfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.pids)) : []; renderHome(); }, () => {});
     startPresence();
     if (PIN_NEW()) watchMyPins(); else store.watchDoc('meta/pins', d => { pins = d && d.f && typeof d.f === 'object' ? d.f : {}; renderHome(); }, () => {});
-    store.watchColl('examples', arr => { examples = arr.map(e => ({ pid: e.id, ...e })); exLoaded = true; renderHome(); route(); }, () => { exLoaded = true; });
+    store.watchColl('examples', arr => { examples = withBuiltinEx(arr.map(e => ({ pid: e.id, ...e }))); exLoaded = true; renderHome(); route(); }, () => { exLoaded = true; });
   } else { teamLoaded = exLoaded = projLoaded = true; }
 }
 function ago(t){
@@ -3124,6 +3153,7 @@ function card({ name, data, status, statusCls, cells, note, actions, open, cls, 
   c.append(th, tb, acts);
   return c;
 }
+function exCard(t){ return card({ name: t.name, data: t, status: '예시', statusCls: 'private', cells: [['연면적', `${f1(t.gfa || 0)}㎡`], ['용적률', `${f1(t.far || 0)}%`]], actions: [['보기', () => go('v-' + t.pid), 'main'], ...(readOnly ? [] : [['복제', () => copyFromTeam(t), 'txt']])], open: () => go('v-' + t.pid) }); }
 function exampleItems(){
   return examples.map(e => { const n = normalize(e), c = calc(n); return { owner: '__ex', pid: e.pid, name: e.name, publishedAt: e.publishedAt || 0, siteW: e.siteW, siteD: e.siteD, boxes: e.boxes, gfa: c.gfa, far: c.far, ex: true, folder: '', labels: n.boxes.map(b => b.label).filter(Boolean) }; });
 }
@@ -3285,6 +3315,7 @@ function renderHome(){
     if (!list.length && (q || readOnly)) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = q ? `‘${q}’에 맞는 내 작업이 없어요.` : '아직 작업이 없어요.'; ml.appendChild(d); }
     else if (!list.length && !q) ml.appendChild(emptyArt('첫 매스를 쌓아 볼까요?', '‘새 스터디’를 누르고 대지를 정한 다음, 상자를 그려 올려 보세요. 만든 작업은 여기 모여요.'));
     for (const p of list) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true));
+    if (!list.length && !q) { const exm = exampleItems().find(t => t.pid === BUILTIN_EX.pid); if (exm) { const d = document.createElement('div'); d.className = 'gsec'; d.textContent = '예시로 먼저 둘러보기'; ml.appendChild(d); ml.appendChild(exCard(exm)); } } // 처음엔 빈 화면 대신 완성된 예시 하나
   }
   // 프로젝트
   const tl = $('#teamList'); tl.textContent = '';
@@ -3313,7 +3344,7 @@ function renderHome(){
     for (const p of mine) tl.appendChild(selWrap(projectCard(p), 'team', p.id, p.by === me));
     if (!mine.length && !q && !pfolders.length) tl.appendChild(emptyArt('조원과 함께 쌓아요', '‘새 프로젝트’를 만들고 초대코드를 보내면, 공유한 작업물을 서로 보고 피드백할 수 있어요.'));
     const ex = exampleItems();
-    if (ex.length && !q) { sec('둘러보기용 예시'); for (const t of ex) tl.appendChild(card({ name: t.name, data: t, status: '예시', statusCls: 'private', cells: [['연면적', `${f1(t.gfa || 0)}㎡`], ['용적률', `${f1(t.far || 0)}%`]], actions: [['보기', () => go('v-' + t.pid), 'main'], ...(readOnly ? [] : [['복제', () => copyFromTeam(t), 'txt']])], open: () => go('v-' + t.pid) })); }
+    if (ex.length && !q) { sec('둘러보기용 예시'); for (const t of ex) tl.appendChild(exCard(t)); }
     if (!tl.children.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = q ? `‘${q}’에 맞는 프로젝트가 없어요.` : '아직 프로젝트가 없어요.'; tl.appendChild(d); }
     return;
   }
@@ -3651,7 +3682,7 @@ async function autoPurge(){
 async function copyFromTeam(t){
   if (readOnly) return;
   try {
-    const src = t.ex ? await store.getDoc('examples/' + t.pid) : await store.getDoc(pubItemPath(t.owner, t.pid));
+    const src = t.ex && t.pid === BUILTIN_EX.pid ? JSON.parse(JSON.stringify(BUILTIN_EX)) : t.ex ? await store.getDoc('examples/' + t.pid) : await store.getDoc(pubItemPath(t.owner, t.pid));
     if (!src) { toast('원본을 찾을 수 없어요'); return; }
     const id = uid();
     const d = normalize({ ...src, name: (src.name + ' 복제').slice(0, 40), updatedAt: Date.now(), publishedAt: 0, pubSig: '', origin: { owner: t.owner, pid: t.pid, name: src.name }, project: t.ex ? '' : (src.project || t.project || '') });
@@ -3769,12 +3800,30 @@ function disposeGroup(g){
   }
 }
 let groundMesh = null, sitePlMesh = null;
+// 땅 보이기 (끄면 땅 면만 숨기고 대지경계선·격자·지면선은 남김) · 지하가 있을 때만 땅 아래로 돌려 보기
+let groundOn = true; try { groundOn = localStorage.getItem('mass-ground') !== '0'; } catch (e) {}
+let _gFade = null;
+function groundFade(){ // 가운데는 또렷, 바깥 40%부터 점점 투명 (alphaMap은 초록 채널을 씀)
+  if (_gFade) return _gFade;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(0.42, '#fff'); gr.addColorStop(1, '#000');
+  x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  _gFade = new THREE.CanvasTexture(c); return _gFade;
+}
+{ const gb = document.getElementById('groundBtn'); if (gb) { gb.classList.toggle('on', groundOn); gb.setAttribute('aria-pressed', groundOn); gb.onclick = () => setGround(!groundOn); } }
+function maxPol3(){ return P && P.boxes.some(b => !b.sheet && b.lv < 0) ? Math.PI * 0.64 : Math.PI * 0.485; }
+function setGround(on){
+  groundOn = on; try { localStorage.setItem('mass-ground', on ? '1' : '0'); } catch (e) {}
+  for (const m of [groundMesh, sitePlMesh]) if (m) m.visible = on;
+  const b = $('#groundBtn'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  requestRender();
+}
+
 // 지하가 있으면 땅을 반투명하게 하고, 파낸 자리(흙벽 + 지면선 GL)를 그려서 땅 아래 층이 잘 보이게
 function underView(){
   const ub = P.boxes.filter(b => !b.sheet && b.lv < 0), has = ub.length > 0, focus = has && selBoxes().some(b => !b.sheet && b.lv < 0);
-  const op = !has ? 1 : focus ? 0.22 : 0.5;
-  for (const m of [groundMesh, sitePlMesh]) if (m) { m.material.opacity = op; m.material.depthWrite = op === 1; m.renderOrder = op === 1 ? 0 : 5; m.material.needsUpdate = true; }
-  if (controls) controls.maxPolarAngle = Math.PI * 0.64; // 땅 아래에서 올려다보기 (지하가 없으면 내려갔을 때만 땅이 반투명)
+  for (const m of [groundMesh, sitePlMesh]) if (m) { m.material.opacity = 1; m.material.depthWrite = true; m.renderOrder = 0; m.material.needsUpdate = true; m.visible = groundOn; } // 지하는 '땅 보이기'를 꺼서 봐요 (자동 반투명 없앰)
+  if (controls) controls.maxPolarAngle = maxPol3(); // 지하가 있을 때만 땅 아래로 돌려 볼 수 있음
   try { below3 = null; belowCheck3(); } catch (e) {}
   if (!has) return;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, y0 = 0;
@@ -3796,8 +3845,8 @@ function buildSite(){
   disposeGroup(siteG);
   const W = P.siteW, D = P.siteD, g = P.grid, ox = -W / 2, oz = -D / 2;
   const R = Math.max(W, D);
-  const ground = groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(R * 8, R * 8), new THREE.MeshStandardMaterial({ color: '#dddbd3', roughness: 1, transparent: true, depthWrite: true }));
-  ground.userData.ownMat = true; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; siteG.add(ground);
+  const ground = groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(R * 5, R * 5), new THREE.MeshStandardMaterial({ color: '#dddbd3', roughness: 1, transparent: true, depthWrite: true, alphaMap: groundFade() })); // 모형 둘레만 보이고 멀수록 배경색으로 흐려짐
+  ground.visible = groundOn; ground.userData.ownMat = true; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; siteG.add(ground);
   // 대지 면: 경계선 다각형이면 꼭짓점 높이대로 기울어진 땅, 아니면 평평한 사각 대지
   const sp = P.site ? P.site.pts : [[0, 0, 0], [W, 0, 0], [W, D, 0], [0, D, 0]];
   const shp = new THREE.Shape(); sp.forEach(([x, z], i) => i ? shp.lineTo(x, z) : shp.moveTo(x, z)); shp.closePath();
@@ -3809,7 +3858,7 @@ function buildSite(){
   }
   sg.computeVertexNormals(); // 양면 재질이라 면 방향은 신경 쓰지 않아도 됨
   const sitePl = sitePlMesh = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: '#f5f1e6', roughness: 1, side: THREE.DoubleSide, transparent: true }));
-  sitePl.userData.ownMat = true; sitePl.receiveShadow = true; siteG.add(sitePl);
+  sitePl.visible = groundOn; sitePl.userData.ownMat = true; sitePl.receiveShadow = true; siteG.add(sitePl);
   const m = Math.ceil(Math.max(g * 3, R * 0.25) / g) * g;
   const x0 = -m, x1 = W + m, z0 = -m, z1 = D + m;
   if ((x1 - x0) / g + (z1 - z0) / g < 3000) {
@@ -3964,21 +4013,26 @@ function boxMesh(b, totalRooms, rank = 0){
 function buildHandles(){ buildHandles0(); try { addHandleGhosts3(); } catch (e) {} }
 function buildHandles0(){
   disposeGroup(handleG);
+  try { gzSync3(); } catch (e) {}
   try { addMoveGizmo3(); } catch (e) {}
+  try { addRotGizmo3(); } catch (e) {}
+  try { updGz3(); } catch (e) {}
   const b = getBox(sel); if (!b || edRO() || selSet.size !== 1 || b.lock || b.sheet || (b.ang && sizeMode !== b.id)) return;
   const R = Math.max(P.siteW, P.siteD), r = Math.max(0.28, R / 90);
   const top = baseY(b) + boxH(b), cx = -P.siteW / 2 + b.x + b.w / 2, cz = -P.siteD / 2 + b.z + b.d / 2;
   const base = baseY(b), midY = base + boxH(b) / 2, ed = sizeMode === b.id;
+  if (!ed) return; // 평소엔 도형 위 점(가로·세로·높이)은 안 띄우고 가운데 이동 손잡이만. 크기·높이는 수정 모드에서
   const ca = Math.cos(rad(b.ang || 0)), sa = Math.sin(rad(b.ang || 0)), at = (lx, lz, y) => [cx + lx * ca - lz * sa, y, cz + lx * sa + lz * ca]; // 돌린 도형도 그 방향대로
   const spots = ed ? { w: at(b.w / 2 + r * 1.6, 0, midY), w0: at(-b.w / 2 - r * 1.6, 0, midY), d: at(0, b.d / 2 + r * 1.6, midY), d0: at(0, -b.d / 2 - r * 1.6, midY), h: [cx, top + r * 2.4, cz], b: [cx, base - r * 2.4, cz] } // 수정 모드: 여섯 방향
     : { w: [cx + b.w / 2, top, cz], d: [cx, top, cz + b.d / 2], h: [cx, top + r * 2.4, cz] };
   for (const [k, [x, y, z]] of Object.entries(spots)) {
     const g = new THREE.Group(); g.position.set(x, y, z); g.renderOrder = 10;
-    const ring = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 16, 12), handleRing); ring.renderOrder = 10;
-    const dot = new THREE.Mesh(k === 'h' || k === 'b' ? new THREE.ConeGeometry(r, r * 1.8, 16) : new THREE.SphereGeometry(r, 16, 12), handleMat); dot.renderOrder = 11; if (k === 'b') dot.rotation.x = Math.PI;
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(r * 3, 8, 6), hitMat); hit.userData.handle = k;
-    g.add(ring, dot, hit); handleG.add(g);
+    const ring = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 12), handleRing); ring.renderOrder = 10; // 크기는 화면 기준 (gzScale)
+    const dot = new THREE.Mesh(k === 'h' || k === 'b' ? new THREE.ConeGeometry(1, 1.8, 16) : new THREE.SphereGeometry(1, 16, 12), handleMat); dot.renderOrder = 11; if (k === 'b') dot.rotation.x = Math.PI;
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 6), hitMat); hit.userData.handle = k;
+    g.add(ring, dot, hit); g.userData.gz = 1; handleG.add(g);
   }
+  gzScale();
 }
 // 3D 출입문·유리: 벽면에 얇게 붙인 면 (클릭은 통과, 도형을 가리지 않게 낮고 옅게)
 function openings3D(){
@@ -4072,7 +4126,7 @@ function makeControls(){
   if (controls) controls.dispose();
   controls = new OrbitControls(cam, cv);
   controls.enableDamping = true; controls.dampingFactor = 0.14; controls.rotateSpeed = 0.45; controls.zoomSpeed = 1.45; // 돌리는 감도 낮춤 · 휠 확대는 빠르게
-  controls.maxPolarAngle = Math.PI * 0.64; // 땅 아래까지 돌려 보기
+  controls.maxPolarAngle = maxPol3(); // 지하가 있을 때만 땅 아래까지
   controls.screenSpacePanning = true;
   controls.addEventListener('change', () => { try { belowCheck3(); } catch (e) {} });
   applyKeys();
@@ -4157,7 +4211,7 @@ let _edV = null, _rfV = null;
   requestAnimationFrame(loop);
   if ((_edV || (_edV = $('#editView'))).hidden || !P || !(_rfV || (_rfV = $('#refView'))).hidden || uiMode === 'study') return;
   if (controls) controls.update();
-  if (needs) { needs = false; updateLabelFaces(); renderer.render(scene, cam); }
+  if (needs) { needs = false; try { gzScale(); } catch (e) {} updateLabelFaces(); renderer.render(scene, cam); }
 })();
 
 /* ---------------- 편집 상태 ---------------- */
@@ -4197,6 +4251,7 @@ function openEditor(kind, pid, owner, path0){
   const path = path0 || (kind === 'draft' ? draftPath(pid) : owner === '__ex' ? 'examples/' + pid : pubItemPath(owner, pid));
   viewPath = path0 || '';
   const myPid = curPid;
+  if (owner === '__ex' && pid === BUILTIN_EX.pid && !path0) { setTimeout(() => { if (curPid === myPid) onRemote(JSON.parse(JSON.stringify(BUILTIN_EX))); }, 0); return; }
   unsubDoc = store.watchDoc(path, d => { if (curPid === myPid) onRemote(d); }, () => {
     clearTimeout(edTimer);
     if (!P) $('#edLoading').textContent = '불러오지 못했어요. 목록으로 돌아가 다시 열어 주세요.';
@@ -4406,6 +4461,7 @@ function r2UI(){
 function closeInsp(){ if (!P) return; clearSel(); if (uiMode !== 'study') buildBoxes(); refreshUI(); }
 function refreshUI(){
   if (!P) return;
+  try { updGz3(); } catch (e) {}
   const ro = edRO(), s = calc(P), study = uiMode === 'study';
   document.querySelectorAll('#uiModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === uiMode));
   const st = $('#stats'); st.textContent = '';
@@ -5133,7 +5189,13 @@ cv.addEventListener('pointerdown', e => {
   if (edRO() || !sel || multiPick) return;
   const b = getBox(sel); if (!b) return;
   const hk = handleAt(e);
-  if (hk && hk.startsWith('mv')) {
+  if (hk === 'rot3') { // 회전 모드: 링을 잡고 돌리면 45°씩
+    const sbx = selBoxes().filter(x => !x.lock); if (!sbx.length) return;
+    const gg = handleG.children.find(o => o.userData.gzRot); if (!gg) return;
+    const c = gg.position.clone(), p = planeAt(e, c.y); if (!p) return;
+    const orig = {}; for (const x of sbx) orig[x.id] = x.ang || 0;
+    drag = { type: 'rot3', start: JSON.stringify(P), moved: false, pid: e.pointerId, c, a0: Math.atan2(p.z - c.z, p.x - c.x), orig, n: 0 };
+  } else if (hk && hk.startsWith('mv')) {
     const sbx = selBoxes(); if (sbx.some(x => x.lock)) return;
     const lockAx = hk === 'mvx' ? 'x' : hk === 'mvz' ? 'z' : hk === 'mvy' ? 'y' : '';
     const y = baseY(b), p = planeAt(e, y); if (!p && !vertMove3(lockAx)) return;
@@ -5158,6 +5220,14 @@ cv.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - dow
 cv.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.pid) return;
   const b = getBox(sel); if (!b) return;
+  if (drag.type === 'rot3') {
+    const p = planeAt(e, drag.c.y); if (!p) return;
+    let da = (Math.atan2(p.z - drag.c.z, p.x - drag.c.x) - drag.a0) * 180 / Math.PI; da = ((da % 360) + 540) % 360 - 180;
+    const n = Math.round(da / 45); if (n === drag.n) return; drag.n = n;
+    for (const [id, a0] of Object.entries(drag.orig)) { const x = getBox(id); if (!x) continue; let g2 = a0 + n * 45; g2 = ((g2 % 360) + 540) % 360 - 180; x.ang = g2 === -180 ? 180 : g2; if (!x.ang) delete x.ang; }
+    drag.moved = n !== 0 || drag.moved; buildBoxes(); $('#hint').textContent = `회전 ${n > 0 ? '+' : ''}${n * 45}°` + (selBoxes().length === 1 ? ` · 지금 ${(b.ang || 0)}°` : ''); clearTimeout(statT); statT = setTimeout(refreshUI, 80);
+    return;
+  }
   const fh = P.floorH;
   if (sizeMode === b.id && ['w', 'w0', 'd', 'd0'].includes(drag.type)) { // 수정 모드: 앞뒤·양옆 (반대쪽 면은 그대로)
     const p = planeAt(e, baseY(b) + boxH(b) / 2); if (!p) return;
@@ -5308,10 +5378,12 @@ window.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'v') { if (clip) { e.preventDefault(); pasteClip(); } else if (selSet.size) { e.preventDefault(); act('dup'); } return; } // 붙여넣기
   if (uiMode !== 'study' && !e.ctrlKey && !e.metaKey && !e.altKey) { // 3D 단축키 (스케치업과 같은 키)
     const k = e.key.toLowerCase(), one = sel && selSet.size === 1;
+    if (k === 'm' && selSet.size && mode === 'select') { setGz3('move'); return; } // M 이동 · Q 회전 · S 크기 (스케치업과 같은 키)
     if (k === ' ' || k === 'v' || k === 'm') { e.preventDefault(); mode = 'select'; refreshUI(); return; }
     if (k === 'r' || k === 'c') { mode = 'add'; addShape = k === 'r' ? 'rect' : 'circle'; refreshUI(); return; }
-    if ((k === 'p' || k === 's') && one) { sizeMode === sel ? exitEdit3() : enterEdit3(sel); return; }
-    if (k === 'q' && one) { act('rotR'); return; }
+    if (k === 'p' && one) { sizeMode === sel ? exitEdit3() : enterEdit3(sel); return; }
+    if (k === 's' && one) { setGz3(gz3 === 'size' ? 'move' : 'size'); return; }
+    if (k === 'q' && selSet.size) { setGz3(gz3 === 'rot' ? 'move' : 'rot'); return; }
     if (k === 'e' && selSet.size) { act('del'); return; }
     if (k === 'z' && e.shiftKey) { fitAll3(); return; } // 2D와 같게: Shift+Z = 전체 보기
     if (k === 'z') { if (edCam) exitEdit3(); setView(view); return; }
@@ -9221,14 +9293,77 @@ function ux3Refresh(b, sb, study, ro){
 }
 /* ---- 조작 설정 (8차): 이동 손잡이 · 오른쪽 클릭 보조 메뉴 ---- */
 const mvMat3 = { c: new THREE.MeshBasicMaterial({ color: '#2c5a8c', depthTest: false, transparent: true, opacity: 0.95 }), ring: new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true, opacity: 0.95 }), x: new THREE.MeshBasicMaterial({ color: '#b5473a', depthTest: false }), z: new THREE.MeshBasicMaterial({ color: '#3f7d4e', depthTest: false }), y: new THREE.MeshBasicMaterial({ color: '#3567a8', depthTest: false }) };
-function addMoveGizmo3(){ // 고른 도형(들) 앞 왼쪽 아래 모서리 바깥에 이동 손잡이: 가운데 = 자유 · 빨강 = 가로만 · 초록 = 앞뒤만
-  if (!P || uiMode === 'study' || edRO() || !selSet.size || mode !== 'select' || multiPick || sizeMode) return;
+/* ---- 기즈모 모드 (3D): 이동(기본) · 회전 · 크기 — 화면 아래 버튼 또는 M·Q·S ---- */
+let gz3 = 'move', gz3SizeId = null;
+function gzOK3(){ if (!P || uiMode === 'study' || edRO() || !selSet.size || mode !== 'select' || multiPick) return false; const sb = selBoxes(); return sb.length && !sb.some(x => x.lock || x.sheet); }
+function gzSync3(){ // 선택을 풀면 이동으로 · 크기 모드에서 다른 도형을 고르면 그 도형도 크기 모드로
+  if (!selSet.size) { gz3 = 'move'; gz3SizeId = null; return; }
+  if (sizeMode && sizeMode === sel) { gz3 = 'size'; gz3SizeId = sel; return; }
+  if (gz3 === 'size') {
+    if (selSet.size === 1 && sel !== gz3SizeId && gzOK3()) { sizeMode = gz3SizeId = sel; requestAnimationFrame(() => { buildBoxes(); refreshUI(); }); }
+    else gz3 = 'move'; // '완료'를 눌러 크기 모드를 끝냈거나 여러 개를 고름
+  }
+}
+function setGz3(m){
+  if (m === 'size' && selSet.size !== 1) { toast('크기는 도형을 하나만 골랐을 때 바꿀 수 있어요'); return; }
+  if (edCam) { edCam = null; } // 수정 모드에서 넘어오면 시점은 그대로
+  gz3 = m;
+  if (m === 'size') { sizeMode = gz3SizeId = sel; } else { sizeMode = null; gz3SizeId = null; }
+  buildBoxes(); refreshUI();
+  $('#hint').textContent = m === 'move' ? '이동: 화살표를 잡으면 그 방향으로만, 가운데를 잡으면 자유롭게 · 파랑은 층 옮기기' : m === 'rot' ? '회전: 링을 잡고 돌리면 45°씩 돌아가요' : '크기: 손잡이로 앞뒤·양옆을 늘이고, 위쪽 손잡이로 높이를 바꿔요';
+}
+function updGz3(){
+  let el = $('#gz3');
+  const on = gzOK3() && !$('#editView').hidden;
+  if (!el) {
+    if (!on) return;
+    el = document.createElement('div'); el.id = 'gz3'; el.className = 'gz3';
+    const ic = { move: '<path d="M10 2v16M2 10h16M10 2l-2.5 2.5M10 2l2.5 2.5M10 18l-2.5-2.5M10 18l2.5-2.5M2 10l2.5-2.5M2 10l2.5 2.5M18 10l-2.5-2.5M18 10l-2.5 2.5"/>', rot: '<path d="M15.5 7A6.5 6.5 0 1 0 16.5 11"/><path d="M16.5 3v4h-4"/>', size: '<rect x="3" y="7" width="10" height="10"/><path d="M11 3h6v6M17 3l-6 6"/>' };
+    for (const [k, t, key] of [['move', '이동', 'M'], ['rot', '회전', 'Q'], ['size', '크기', 'S']]) {
+      const b = document.createElement('button'); b.dataset.gz = k; b.title = `${t} (${key})`;
+      b.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ic[k]}</svg><span>${t}</span>`;
+      b.onclick = () => setGz3(k); el.appendChild(b);
+    }
+    $('#editView').appendChild(el);
+  }
+  el.hidden = !on; if (!on) return;
+  for (const b of el.children) { b.classList.toggle('on', b.dataset.gz === gz3); if (b.dataset.gz === 'size') b.classList.toggle('dis', selSet.size !== 1); }
+  try { const ins = insets(); el.style.left = `calc(50% - ${ins.right / 2}px)`; el.style.bottom = (ins.bottom + 52) + 'px'; } catch (e) {}
+}
+// 기즈모는 확대·축소와 상관없이 화면에서 늘 같은 크기 (r 1 = 약 13px → 화살표 끝까지 약 1.5cm)
+function gzScale(){
+  const [, vh] = vpSize();
+  for (const g of handleG.children) {
+    if (!g.userData.gz) continue;
+    let wpp;
+    if (cam.isPerspectiveCamera) wpp = 2 * cam.position.distanceTo(g.position) * Math.tan(rad(cam.fov) / 2) / vh;
+    else wpp = (cam.top - cam.bottom) / cam.zoom / vh;
+    const s = Math.max(1e-4, wpp * 13); g.scale.setScalar(s);
+    g.updateMatrixWorld(true);
+  }
+}
+function addRotGizmo3(){ // 회전 모드: 고른 도형(들) 가운데 윗면에 링
+  if (gz3 !== 'rot' || !gzOK3() || sizeMode) return;
+  const sb = selBoxes();
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, yt = -Infinity;
+  for (const b of sb) { for (const q of worldPts(b)) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } yt = Math.max(yt, baseY(b) + boxH(b)); }
+  if (!isFinite(x0) || !isFinite(yt)) return;
+  const g = new THREE.Group(); g.position.set(-P.siteW / 2 + (x0 + x1) / 2, yt + 0.05, -P.siteD / 2 + (z0 + z1) / 2); g.renderOrder = 12;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.32, 10, 64), mvMat3.y); ring.rotation.x = Math.PI / 2; ring.renderOrder = 12;
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), mvMat3.c); knob.position.set(4.2, 0, 0); knob.renderOrder = 13;
+  const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 16), mvMat3.c); dot.renderOrder = 12;
+  const hit = new THREE.Mesh(new THREE.TorusGeometry(4.2, 1.5, 8, 32), hitMat); hit.rotation.x = Math.PI / 2; hit.userData.handle = 'rot3';
+  g.add(ring, knob, dot, hit); g.userData.gz = 1; g.userData.gzRot = 1; handleG.add(g); gzScale();
+}
+function addMoveGizmo3(){ // 고른 도형(들) 가운데 윗면에 이동 손잡이: 가운데 = 자유 · 빨강 = 가로만 · 초록 = 앞뒤만
+  if (!P || uiMode === 'study' || edRO() || !selSet.size || mode !== 'select' || multiPick || sizeMode || gz3 !== 'move') return;
   const sb = selBoxes(); if (!sb.length || sb.some(x => x.lock || x.sheet)) return;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y = Infinity;
-  for (const b of sb) { const wp = worldPts(b); for (const q of wp) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } y = Math.min(y, baseY(b)); }
+  let yt = -Infinity;
+  for (const b of sb) { const wp = worldPts(b); for (const q of wp) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } y = Math.min(y, baseY(b)); yt = Math.max(yt, baseY(b) + boxH(b)); }
   if (!isFinite(x0) || !isFinite(y)) return;
-  const R = Math.max(P.siteW, P.siteD), r = Math.max(0.28, R / 90);
-  const g = new THREE.Group(); g.position.set(-P.siteW / 2 + x0 - r * 3, y + 0.05, -P.siteD / 2 + z1 + r * 3); g.renderOrder = 12;
+  const r = 1; // 크기는 gzScale이 화면 기준(약 1cm)으로 맞춤
+  const g = new THREE.Group(); g.position.set(-P.siteW / 2 + (x0 + x1) / 2, (isFinite(yt) ? yt : y) + 0.05, -P.siteD / 2 + (z0 + z1) / 2); g.renderOrder = 12; // 고른 도형(들) 가운데, 윗면 위
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 2, r * 2, r * 0.5, 28), mvMat3.c); disc.renderOrder = 12;
   const dot = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r * 0.8, r * 0.6, 20), mvMat3.ring); dot.position.y = r * 0.05; dot.renderOrder = 13;
   const shaftX = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.28, r * 0.28, r * 1.6, 8), mvMat3.x); shaftX.rotation.z = Math.PI / 2; shaftX.position.x = r * 2.9; shaftX.renderOrder = 12;
@@ -9239,7 +9374,7 @@ function addMoveGizmo3(){ // 고른 도형(들) 앞 왼쪽 아래 모서리 바�
   const headY = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, r * 1.5, 16), mvMat3.y); headY.position.y = r * 2.9; headY.renderOrder = 12;
   const hit = (k, rr, px, pz, py) => { const h = new THREE.Mesh(new THREE.SphereGeometry(rr, 8, 6), hitMat); h.position.set(px, py || 0, pz); h.userData.handle = k; return h; };
   g.add(disc, dot, shaftX, headX, shaftZ, headZ, shaftY, headY, hit('mvx', r * 1.6, r * 4.2, 0), hit('mvz', r * 1.6, 0, r * 4.2), hit('mvy', r * 1.2, 0, 0, r * 3.1), hit('mv', r * 2.0, 0, 0));
-  handleG.add(g);
+  g.userData.gz = 1; handleG.add(g); gzScale();
 }
 const basicMouse3 = e => (e ? e.pointerType === 'mouse' : hasMouse()) && keysEff() !== 'sketchup';
 // 오른쪽 짧게 누르기(클릭) = 보조 메뉴 · 끌면 기존대로 화면 이동/회전
