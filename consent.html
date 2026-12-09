@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Mass Study · 연결 승인</title>
-<script>/* AI 커넥터 연결 승인: Supabase가 여기로 보내면 사이트 첫 화면으로 넘겨요 (요청 번호만 그대로) */
-(function(){ var m = location.search.match(/[?&]authorization_id=([A-Za-z0-9_-]{1,200})/); var base = location.pathname.replace(/\/oauth\/consent(\.html)?\/?$/, '/');
+<script>/* AI 커넥터 연결 승인: Supabase가 여기로 보내면 사이트 첫 화면의 승인 창으로 넘겨요 (요청 번호만 그대로) */
+(function(){ var m = location.search.match(/[?&]authorization_id=([A-Za-z0-9_-]{1,200})/); var base = location.pathname.replace(/[^\/]*$/, '').replace(/oauth\/$/, '');
 location.replace(base + (m ? '?authorization_id=' + m[1] : '')); })();</script></head>
 <body><p>매스 스터디로 이동하는 중…</p></body></html>
