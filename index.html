@@ -1747,7 +1747,7 @@ button:not(:disabled):active{transform:scale(.97)}
 #teamList .pnewstack > .pcard.newp:hover{background:#fffdf7;border-color:var(--ink)}
 @media (max-width:560px){#teamList .pnewstack{grid-template-columns:1fr}}
 
-/* 내 작업 폴더 (아래로 접고 펴기) */
+/* 내 작업 서랍 (아래로 접고 펴기) */
 .mfhead{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
 .mfhead .mft{display:flex;align-items:center;gap:8px;border:0;background:none;padding:6px 4px;font-size:15px;color:var(--ink);margin-right:auto;min-height:36px}
 .mfhead .mft svg{transition:transform .18s ease;transform:rotate(-90deg)}
@@ -1772,6 +1772,11 @@ button:not(:disabled):active{transform:scale(.97)}
 .pcard.pfenter .tx span{font-size:12.5px;color:var(--mute)}
 .pcard.pfenter .ar{font-size:26px;line-height:1}
 .pcard.pfenter:hover{background:#fffdf7}
+
+/* 프로젝트 옆으로 보기 */
+.pcard .pa .pxb{flex:none;border:1px solid var(--line);background:#fffdf7;color:var(--ink);border-radius:6px;padding:0 10px;font-size:13px}
+.pcard .pa .pxb.on{border-color:var(--ink)}
+.pcard.xopen{border-color:var(--ink);box-shadow:inset 0 3px 0 var(--sage)}
 </style>
 <script type="importmap">
 {"imports":{
@@ -3071,7 +3076,7 @@ function startHome(){
       for (const u of arr) for (const [key, f] of Object.entries(u.items || {})) if (f && f.owner && f.wid) fbIndex.push({ by: u.id, key, ...f });
       renderHome(); if (P) { refreshFbSubs(); studyUI(); }
     }, () => {});
-    store.watchDoc(pfPath(), d => { pfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.pids)) : []; renderHome(); }, () => {});
+    store.watchDoc(pfPath(), d => { pfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.pids)) : []; pxOpen = new Set(d && Array.isArray(d.xp) ? d.xp : []); renderHome(); }, () => {});
     startPresence();
     if (PIN_NEW()) watchMyPins(); else store.watchDoc('meta/pins', d => { pins = d && d.f && typeof d.f === 'object' ? d.f : {}; renderHome(); }, () => {});
     store.watchColl('examples', arr => { examples = arr.map(e => ({ pid: e.id, ...e })); exLoaded = true; renderHome(); route(); }, () => { exLoaded = true; });
@@ -3236,6 +3241,11 @@ function projectCard(p){
   const b1 = document.createElement('button'); b1.className = 'main'; b1.textContent = '열기';
   b1.onclick = () => go('pj-' + p.id);
   a.appendChild(b1);
+  if (joined && posts.length && selMode !== 'team') { // 옆으로 펼쳐 작업물 미리 보기
+    const on = pxOpen.has(p.id), bx = document.createElement('button'); bx.className = 'pxb' + (on ? ' on' : ''); bx.textContent = on ? '◂ 접기' : '옆으로 보기 ▸';
+    bx.onclick = () => { on ? pxOpen.delete(p.id) : pxOpen.add(p.id); renderHome(); savePf(pfolders); };
+    a.appendChild(bx); if (on) c.classList.add('xopen');
+  }
   c.append(strip, tb, a);
   return c;
 }
@@ -3254,39 +3264,39 @@ function startPresence(){
   setInterval(() => { if (homeTab === 'team' && !$('#home').hidden) renderHome(); }, 40000); // 접속이 끊긴 조원은 저절로 꺼지게
 }
 // 프로젝트 폴더 (나만 보는 정리용)
-/* ---------- 내 작업 폴더: 이름 옆 ▾로 아래로 접고 펴기 (접은 상태도 계정에 저장) ---------- */
+/* ---------- 내 작업 서랍: 이름 옆 ▾로 아래로 접고 펴기 (접은 상태도 계정에 저장) ---------- */
 let mfolders = [];
 const mfPath = () => `data/users/${me}/_/mfolders`;
 async function saveMf(list){ mfolders = list; renderHome(); try { await store.save(mfPath(), { list }); } catch (e) { toast(saveErrMsg(e)); } }
 const mfClean = (list, ids) => list.map(f => ({ ...f, ids: f.ids.filter(id => !ids.includes(id)) }));
 async function newMineFolder(ids){
-  const name = await promptBox('새 폴더', '', '만들기'); if (name === null) return;
-  const nm = (name || '새 폴더').slice(0, 24), sel = ids || [];
+  const name = await promptBox('새 서랍', '', '만들기'); if (name === null) return;
+  const nm = (name || '새 서랍').slice(0, 24), sel = ids || [];
   await saveMf([...mfClean(mfolders, sel), { id: 'm' + uid(), name: nm, ids: sel, open: 1 }]);
   if (sel.length) { selMode = null; selIds.clear(); renderHome(); }
-  toast(`‘${nm}’ 폴더를 만들었어요` + (sel.length ? ` · 작업 ${sel.length}개를 넣었어요` : ''));
+  toast(`‘${nm}’ 서랍을 만들었어요` + (sel.length ? ` · 작업 ${sel.length}개를 넣었어요` : ''));
 }
 async function moveToMineFolder(ids){
-  const opts = [...mfolders.map(f => ({ id: f.id, label: f.name })), { id: '_new', label: '+ 새 폴더 만들어 넣기' }, ...(mfolders.some(f => f.ids.some(i => ids.includes(i))) ? [{ id: '_out', label: '폴더에서 빼기 (맨 위로)' }] : [])];
-  const k = await pickBox('폴더로 옮기기', `작업 ${ids.length}개`, opts, null); if (!k) return;
+  const opts = [...mfolders.map(f => ({ id: f.id, label: f.name })), { id: '_new', label: '+ 새 서랍 만들어 넣기' }, ...(mfolders.some(f => f.ids.some(i => ids.includes(i))) ? [{ id: '_out', label: '서랍에서 빼기 (맨 위로)' }] : [])];
+  const k = await pickBox('서랍으로 옮기기', `작업 ${ids.length}개`, opts, null); if (!k) return;
   if (k === '_new') { newMineFolder(ids); return; }
   const next = mfClean(mfolders, ids); if (k !== '_out') { const f = next.find(x => x.id === k); if (f) { f.ids = [...ids, ...f.ids]; f.open = 1; } }
-  selMode = null; selIds.clear(); await saveMf(next); toast(k === '_out' ? '폴더에서 뺐어요' : '폴더로 옮겼어요');
+  selMode = null; selIds.clear(); await saveMf(next); toast(k === '_out' ? '서랍에서 뺐어요' : '서랍으로 옮겼어요');
 }
 function mineFolderHead(f, n){
   const h = document.createElement('div'); h.className = 'mfhead' + (f.open ? ' open' : '');
   const t = document.createElement('button'); t.className = 'mft'; t.setAttribute('aria-expanded', f.open ? 'true' : 'false');
   t.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b><span class="n"></span>';
-  t.querySelector('b').textContent = f.name || '폴더'; t.querySelector('.n').textContent = n;
+  t.querySelector('b').textContent = f.name || '서랍'; t.querySelector('.n').textContent = n;
   t.onclick = () => saveMf(mfolders.map(x => x.id === f.id ? { ...x, open: x.open ? 0 : 1 } : x));
   h.appendChild(t);
   if (f.sample && !readOnly) { const a = document.createElement('button'); a.className = 'mfa'; a.textContent = '↻ 새 예시로 배우기'; a.title = '예시 모형을 새로 만들고 튜토리얼을 처음부터 봐요'; a.onclick = () => createSample(true); h.appendChild(a); }
   if (!readOnly) {
-    const m = document.createElement('button'); m.className = 'mfa'; m.textContent = '⋯'; m.setAttribute('aria-label', '폴더 메뉴');
+    const m = document.createElement('button'); m.className = 'mfa'; m.textContent = '⋯'; m.setAttribute('aria-label', '서랍 메뉴');
     m.onclick = async () => {
       const i = mfolders.findIndex(x => x.id === f.id);
-      const k = await pickBox(f.name || '폴더', '', [{ id: 'ren', label: '이름 바꾸기' }, ...(i > 0 ? [{ id: 'up', label: '위로 올리기' }] : []), ...(i < mfolders.length - 1 ? [{ id: 'down', label: '아래로 내리기' }] : []), { id: 'del', label: '폴더 풀기 (안의 작업은 맨 위로)' }], null);
-      if (k === 'ren') { const nm = await promptBox('폴더 이름', f.name, '바꾸기'); if (nm) saveMf(mfolders.map(x => x.id === f.id ? { ...x, name: nm.slice(0, 24) } : x)); }
+      const k = await pickBox(f.name || '서랍', '', [{ id: 'ren', label: '이름 바꾸기' }, ...(i > 0 ? [{ id: 'up', label: '위로 올리기' }] : []), ...(i < mfolders.length - 1 ? [{ id: 'down', label: '아래로 내리기' }] : []), { id: 'del', label: '서랍 없애기 (안의 작업은 맨 위로)' }], null);
+      if (k === 'ren') { const nm = await promptBox('서랍 이름', f.name, '바꾸기'); if (nm) saveMf(mfolders.map(x => x.id === f.id ? { ...x, name: nm.slice(0, 24) } : x)); }
       if (k === 'up' || k === 'down') { const l = mfolders.slice(), j = k === 'up' ? i - 1 : i + 1; [l[i], l[j]] = [l[j], l[i]]; saveMf(l); }
       if (k === 'del') saveMf(mfolders.filter(x => x.id !== f.id));
     };
@@ -3294,9 +3304,9 @@ function mineFolderHead(f, n){
   }
   return h;
 }
-let pfolders = [], pfOpen = null;
+let pfolders = [], pfOpen = null, pxOpen = new Set(); // pxOpen: 옆으로 펼친 프로젝트 (계정에 저장)
 const pfPath = () => `data/users/${me}/_/pfolders`;
-async function savePf(list){ try { await store.save(pfPath(), { list }); } catch (e) { toast(saveErrMsg(e)); } }
+async function savePf(list){ try { await store.save(pfPath(), { list, xp: [...pxOpen].slice(0, 100) }); } catch (e) { toast(saveErrMsg(e)); } }
 function newProjectStack(){
   const w = document.createElement('div'); w.className = 'pnewstack';
   const f = document.createElement('button'); f.className = 'pcard newp newf';
@@ -3316,9 +3326,17 @@ function folderCard(f){
     pfOpen = f.id; renderHome();
   }; return c;
 }
+function projectSpread(p){ // 펼친 프로젝트 오른쪽에 공유된 작업물 + 크게 '프로젝트 열기', 다음 항목은 줄바꿈
+  const out = [], posts = teamIdx.filter(t => inPj(t, p.id)).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+  for (const t of posts) out.push(card({ name: t.name || '이름 없음', data: t, status: t.owner === me ? '내 작업물' : who(t.owner), statusCls: 'mine', cls: 'infold', cells: [['연면적', `${f1(t.gfa || 0)}㎡`], ['용적률', `${f1(t.far || 0)}%`]], actions: [['보기', () => go('v-' + t.pid), 'main']], open: () => go('v-' + t.pid) }));
+  const en = document.createElement('button'); en.className = 'pcard pfenter'; en.innerHTML = '<span class="tx"><b></b><span>댓글·고정·내 작업물 만들기</span></span><span class="ar" aria-hidden="true">→</span>';
+  en.querySelector('b').textContent = `‘${p.name || '프로젝트'}’ 열기`; en.onclick = () => go('pj-' + p.id); out.push(en);
+  const br = document.createElement('div'); br.className = 'gbreak'; out.push(br); return out;
+}
+const withSpread = (tl, el, p) => { tl.appendChild(el); if (pxOpen.has(p.id) && selMode !== 'team' && isMember(p) && teamIdx.some(t => inPj(t, p.id))) for (const e of projectSpread(p)) tl.appendChild(e); };
 function folderSpread(f){ // 펼친 폴더 오른쪽에 프로젝트 카드 + 크게 '폴더 열기', 다음 항목은 줄바꿈
   const out = [], ps = f.pids.map(projOf).filter(p => p && isMember(p));
-  for (const p of ps) { const c = projectCard(p); c.classList.add('infold'); out.push(c); }
+  for (const p of ps) { const c = projectCard(p); c.classList.add('infold'); c.classList.remove('xopen'); const bx = c.querySelector('.pxb'); if (bx) bx.remove(); out.push(c); } // 폴더 안 미리보기에서는 겹쳐 펼치지 않음
   const en = document.createElement('button'); en.className = 'pcard pfenter'; en.innerHTML = '<span class="tx"><b></b><span>안에서 고르기·정리하기</span></span><span class="ar" aria-hidden="true">→</span>';
   en.querySelector('b').textContent = `‘${f.name || '폴더'}’ 열기`; en.onclick = () => { pfOpen = f.id; renderHome(); }; out.push(en);
   const br = document.createElement('div'); br.className = 'gbreak'; out.push(br); return out;
@@ -3400,7 +3418,7 @@ function renderHome(){
     if (!q) for (const f of mfolders) {
       const ps = f.ids.map(id => byId.get(id)).filter(Boolean);
       ml.appendChild(mineFolderHead(f, ps.length));
-      if (f.open || selMode === 'mine') { for (const p of ps) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true)); if (!ps.length) { const d = document.createElement('div'); d.className = 'mfempty'; d.textContent = f.sample ? '예시가 없어요. ‘↻ 새 예시로 배우기’로 언제든 새로 만들 수 있어요.' : '비어 있어요. ‘선택’으로 작업을 고른 뒤 ‘폴더로’를 눌러 넣어요.'; ml.appendChild(d); } }
+      if (f.open || selMode === 'mine') { for (const p of ps) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true)); if (!ps.length) { const d = document.createElement('div'); d.className = 'mfempty'; d.textContent = f.sample ? '예시가 없어요. ‘↻ 새 예시로 배우기’로 언제든 새로 만들 수 있어요.' : '비어 있어요. ‘선택’으로 작업을 고른 뒤 ‘서랍으로’를 눌러 넣어요.'; ml.appendChild(d); } }
     }
   }
   // 프로젝트
@@ -3419,15 +3437,15 @@ function renderHome(){
       const un = document.createElement('button'); un.className = 'btn sm'; un.textContent = '폴더 풀기'; un.onclick = async () => { if (!await confirmBox('폴더 풀기', `‘${pf.name}’ 폴더를 없애요. 안의 프로젝트는 그대로 남아요.`, '풀기', false)) return; const next = pfolders.filter(f => f !== pf); pfolders = next; pfOpen = null; renderHome(); savePf(next); };
       hd.append(back, nm, ed, un); tl.appendChild(hd);
       const ps = pf.pids.map(projOf).filter(p => p && isMember(p));
-      for (const p of ps) tl.appendChild(selWrap(projectCard(p), 'team', p.id, p.by === me)); // 고르기는 폴더 안에서
+      for (const p of ps) withSpread(tl, selWrap(projectCard(p), 'team', p.id, p.by === me), p); // 고르기는 폴더 안에서
       if (!ps.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = '폴더가 비어 있어요. ‘폴더 고치기’로 프로젝트를 넣어요.'; tl.appendChild(d); }
       return;
     }
     const inFolder = new Set(pfolders.flatMap(f => f.pids));
     const mine = projects.filter(isMember).filter(p => q || !inFolder.has(p.id)).filter(p => matches(hay([p.name, ...[p.by, ...p.members].map(who)])));
     if (!readOnly && !q && selMode !== 'team') tl.appendChild(newProjectStack());
-    if (!q) for (const f of pfolders) { const fc = folderCard(f); if (f.x && selMode !== 'team' && fc.classList.contains('xopen')) { const b0 = document.createElement('div'); b0.className = 'gbreak'; tl.appendChild(b0); tl.appendChild(fc); for (const e of folderSpread(f)) tl.appendChild(e); } else tl.appendChild(fc); }
-    for (const p of mine) tl.appendChild(selWrap(projectCard(p), 'team', p.id, p.by === me));
+    if (!q) for (const f of pfolders) { const fc = folderCard(f); if (f.x && selMode !== 'team' && fc.classList.contains('xopen')) { tl.appendChild(fc); for (const e of folderSpread(f)) tl.appendChild(e); } else tl.appendChild(fc); } // 펼치면 그 자리에서 이어지고 다음 항목부터 줄바꿈
+    for (const p of mine) withSpread(tl, selWrap(projectCard(p), 'team', p.id, p.by === me), p);
     if (!mine.length && !q && !pfolders.length) tl.appendChild(emptyArt('조원과 함께 쌓아요', '‘새 프로젝트’를 만들고 초대코드를 보내면, 공유한 작업물을 서로 보고 피드백할 수 있어요.'));
     const ex = exampleItems();
     if (ex.length && !q) { sec('둘러보기용 예시'); for (const t of ex) tl.appendChild(exCard(t)); }
@@ -3561,10 +3579,10 @@ function renderSelBar(){
   if (!scope || readOnly || localMode && scope === 'team') return;
   const pool = scope === 'mine' ? drafts.filter(p => p.madeIn !== 'project') : projects.filter(p => p.by === me);
   const btn = (t, fn, cls) => { const b = document.createElement('button'); b.className = 'btn sm' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; bar.appendChild(b); };
-  if (selMode !== scope) { if (scope === 'mine' && store) btn('+ 폴더', () => newMineFolder()); if (pool.length) btn('선택', () => { selMode = scope; selIds.clear(); renderHome(); }); return; }
+  if (selMode !== scope) { if (scope === 'mine' && store) btn('+ 서랍', () => newMineFolder()); if (pool.length) btn('선택', () => { selMode = scope; selIds.clear(); renderHome(); }); return; }
   const n = selIds.size, lab = document.createElement('span'); lab.className = 'seln'; lab.textContent = n ? `${n}개 고름` : '눌러서 고르세요'; bar.appendChild(lab);
   btn(n === pool.length ? '모두 풀기' : '모두 고르기', () => { if (selIds.size === pool.length) selIds.clear(); else pool.forEach(p => selIds.add(p.id)); renderHome(); });
-  if (n && scope === 'mine') btn('폴더로', () => moveToMineFolder([...selIds]));
+  if (n && scope === 'mine') btn('서랍으로', () => moveToMineFolder([...selIds]));
   if (n) btn('휴지통으로', async () => {
     const ids = [...selIds];
     if (scope === 'mine') { selMode = null; selIds.clear(); renderHome(); await trashDrafts_(drafts.filter(p => ids.includes(p.id))); return; }
@@ -5057,7 +5075,7 @@ $('#pngBtn').onclick = () => {
 const TOURS = {
   home: [
     [null, '매스 스터디 둘러보기', '비율로 먼저 쌓아 보고, 3D로 다듬고, 조원과 돌려 보는 작업대예요. 다음을 눌러 하나씩 볼게요.'],
-    ['.newcard', '새로 시작하기', '처음이라면 내 작업 ‘예시’ 폴더의 동네 작은 도서관을 열어 보세요. 튜토리얼이 같이 떠요. 스케치는 대지 없이 자유롭게, 스터디는 대지와 격자 위에서 칸 단위 비율로 쌓아요.'],
+    ['.newcard', '새로 시작하기', '처음이라면 내 작업 ‘예시’ 서랍의 동네 작은 도서관을 열어 보세요. 튜토리얼이 같이 떠요. 스케치는 대지 없이 자유롭게, 스터디는 대지와 격자 위에서 칸 단위 비율로 쌓아요.'],
     ['#mineList .card:not(.newcard)', '작업물 카드', '위는 실제 화면 미리보기, 아래 표제란에 종류·수정 시각·공개 상태가 있어요. 아이콘으로 복제·삭제해요. 내 작업은 나만 봐요.'],
     ['#htabs [data-tab=team]', '프로젝트', '과제마다 프로젝트를 만들고 조원이 참여해요. 작업 화면에서 ‘프로젝트에 저장’한 것만 공유돼요.'],
     ['#htabs [data-tab=refs]', '레퍼런스', '사진을 폴더별로 모아 두고, 작업 화면 옆에 띄워 공간에 연결할 수 있어요.'],
@@ -5073,7 +5091,7 @@ const TOURS = {
     ['#menuBtn', '메뉴', '대지 크기·경계선과 높낮이, 플랜 저장, 댓글, 내보내기(PNG)가 여기 있어요.']
   ],
   sample: [
-    [null, '예시 모형으로 배워 봐요', '‘동네 작은 도서관’이에요. 내 작업이라 마음대로 고쳐도 돼요.\n망가져도 괜찮아요. 내 작업 ‘예시’ 폴더의 ‘↻ 새 예시로 배우기’나 메인의 ? 버튼으로 언제든 새로 만들 수 있고, 새로 만들면 이 튜토리얼도 다시 떠요.\n안내는 화면을 가리지 않아서, 읽으면서 바로 따라 해 볼 수 있어요.'],
+    [null, '예시 모형으로 배워 봐요', '‘동네 작은 도서관’이에요. 내 작업이라 마음대로 고쳐도 돼요.\n망가져도 괜찮아요. 내 작업 ‘예시’ 서랍의 ‘↻ 새 예시로 배우기’나 메인의 ? 버튼으로 언제든 새로 만들 수 있고, 새로 만들면 이 튜토리얼도 다시 떠요.\n안내는 화면을 가리지 않아서, 읽으면서 바로 따라 해 볼 수 있어요.'],
     ['#uiModeSeg', '스터디 ↔ 3D', '스터디는 격자 위에서 칸 단위 비율로 쌓는 평면 작업, 3D는 높이까지 보며 다듬는 작업이에요. 같은 작업이라 어느 쪽에서 고쳐도 함께 바뀌어요.\n지금 ‘3D’를 눌러 보세요.'],
     ['~#cv', '화면 돌려 보기', '3D로 바꿨어요. 한 손가락으로 끌면 돌아가고, 두 손가락으로 벌리면 확대, 두 손가락으로 끌면 화면이 옮겨져요.\n노트북: 왼쪽 끌기 돌리기 · 오른쪽 끌기 이동 · 휠 확대 · F 전체 보기', () => { if (uiMode === 'study') { const b = [...document.querySelectorAll('#uiModeSeg button')].find(x => x.textContent.trim() === '3D'); if (b) b.click(); } }],
     ['~#cv', '상자 고르기', '상자를 톡 눌러 골라 보세요. 고른 상자에 손잡이가 떠요.\n가운데를 잡으면 바닥 위에서 자유롭게, 빨강·초록 화살표를 잡으면 그 방향으로만 움직이고, 파랑 화살표는 층을 옮겨요.'],
