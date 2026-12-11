@@ -1777,6 +1777,36 @@ button:not(:disabled):active{transform:scale(.97)}
 .pcard .pa .pxb{flex:none;border:1px solid var(--line);background:#fffdf7;color:var(--ink);border-radius:6px;padding:0 10px;font-size:13px}
 .pcard .pa .pxb.on{border-color:var(--ink)}
 .pcard.xopen{border-color:var(--ink);box-shadow:inset 0 3px 0 var(--sage)}
+
+/* 정리: 겹치는 조작 빼기 (기즈모로 통일) */
+#multiBtn,#edit3Btn,#undoBtn,#redoBtn,#shapeEditBtn{display:none !important}
+.row:has(> #axisSeg),div:has(> #axisSeg){display:none !important}
+/* 카드 왼쪽 위 동그라미: 평소에도 보이고 누르면 바로 고르기 */
+.hasselc{position:relative}
+.selc{position:absolute;left:10px;top:10px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(43,40,35,.22);box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:3;padding:0}
+.selc::before{content:'';position:absolute;inset:-9px}
+.selc:hover{background:rgba(43,40,35,.4)}
+/* 펼치기: 오른쪽 위 작은 네모 + 화살표 (폴더·프로젝트 같게) */
+.sqx{position:absolute !important;right:10px !important;top:10px !important;left:auto !important;transform:none !important;width:30px !important;height:30px !important;border-radius:7px !important;display:flex;align-items:center;justify-content:center;border:1px solid var(--line) !important;background:#fffdf7 !important;color:var(--ink) !important;padding:0 !important;z-index:3}
+.sqx::before{content:'';position:absolute;inset:-8px}
+.sqx svg{transition:transform .18s ease}
+.sqx.on{border-color:var(--ink) !important;background:var(--ink) !important;color:#fffdf7 !important}
+.sqx.on svg{transform:rotate(180deg)}
+.pcard{position:relative}
+.pcard.pfold{align-self:start}
+.pcard.pfold .tx{padding-right:34px}
+/* 3D 수치 줄 펴기·접기 */
+.stats .stx{align-self:center;border:0;background:transparent;color:var(--mute);font-size:12.5px;padding:0 10px;white-space:nowrap;min-height:32px}
+.stats.folded > :not(.stx){display:none}
+
+/* 펼치기: 한 줄 (좁아지면 비율대로 줄고, 더 좁으면 옆으로 넘김) */
+.xrow{grid-column:1/-1;display:flex !important;flex-wrap:nowrap !important;gap:14px;align-items:stretch;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:4px;scroll-snap-type:x proximity}
+.xrow > *{flex:0 1 260px;min-width:170px;scroll-snap-align:start}
+.xrow > .pcard.pfold{flex-basis:240px;align-self:stretch}
+.xrow > .pcard.pfenter{flex-basis:200px;min-width:150px}
+/* 책상 위(서랍 밖): 두 줄 높이만 보이고 안에서 위아래로 */
+.mfhead.desk{margin-top:4px;border-top:0;padding-top:0}
+.mdesk{grid-column:1/-1;overflow-y:auto;overscroll-behavior-y:contain;padding:2px 2px 6px;margin:-2px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -3059,7 +3089,7 @@ function startHome(){
     drafts = all.filter(d => !d.trashedAt); trashDrafts = all.filter(d => d.trashedAt);
     draftsLoaded = true; clearTimeout(tm); renderHome(); route(); aiBackfillSoon();
   }, () => { $('#mineList').innerHTML = '<div class="empty">내 작업을 불러오지 못했어요. 페이지를 다시 열어 주세요.</div>'; });
-  try { store.watchDoc(mfPath(), d => { mfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.ids)) : []; renderHome(); }, () => {}); } catch (e) {}
+  try { store.watchDoc(mfPath(), d => { mfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.ids)) : []; deskOpen = d && d.desk === 0 ? 0 : 1; renderHome(); }, () => {}); } catch (e) {}
   if (!localMode) {
     store.watchColl('pub', arr => {
       teamIdx = [];
@@ -3242,9 +3272,9 @@ function projectCard(p){
   b1.onclick = () => go('pj-' + p.id);
   a.appendChild(b1);
   if (joined && posts.length && selMode !== 'team') { // 옆으로 펼쳐 작업물 미리 보기
-    const on = pxOpen.has(p.id), bx = document.createElement('button'); bx.className = 'pxb' + (on ? ' on' : ''); bx.textContent = on ? '◂ 접기' : '옆으로 보기 ▸';
+    const on = pxOpen.has(p.id), bx = document.createElement('button'); bx.className = 'pxb sqx' + (on ? ' on' : ''); bx.setAttribute('aria-label', on ? '접기' : '펼치기'); bx.title = on ? '접기' : '펼치기'; bx.innerHTML = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     bx.onclick = () => { on ? pxOpen.delete(p.id) : pxOpen.add(p.id); renderHome(); savePf(pfolders); };
-    a.appendChild(bx); if (on) c.classList.add('xopen');
+    c.appendChild(bx); if (on) c.classList.add('xopen');
   }
   c.append(strip, tb, a);
   return c;
@@ -3265,9 +3295,13 @@ function startPresence(){
 }
 // 프로젝트 폴더 (나만 보는 정리용)
 /* ---------- 내 작업 서랍: 이름 옆 ▾로 아래로 접고 펴기 (접은 상태도 계정에 저장) ---------- */
-let mfolders = [];
+let mfolders = [], deskOpen = 1;
+function fitDesk(box){ // 카드 두 줄 높이까지만 보이고 나머지는 안에서 스크롤
+  requestAnimationFrame(() => { const c = box.querySelector(':scope > *'); if (!c) return; const gap = parseFloat(getComputedStyle(box).rowGap) || 14; box.style.maxHeight = Math.ceil(c.getBoundingClientRect().height * 2 + gap + 6) + 'px'; });
+}
+addEventListener('resize', () => { document.querySelectorAll('.mdesk').forEach(fitDesk); });
 const mfPath = () => `data/users/${me}/_/mfolders`;
-async function saveMf(list){ mfolders = list; renderHome(); try { await store.save(mfPath(), { list }); } catch (e) { toast(saveErrMsg(e)); } }
+async function saveMf(list){ mfolders = list; renderHome(); try { await store.save(mfPath(), { list, desk: deskOpen }); } catch (e) { toast(saveErrMsg(e)); } }
 const mfClean = (list, ids) => list.map(f => ({ ...f, ids: f.ids.filter(id => !ids.includes(id)) }));
 async function newMineFolder(ids){
   const name = await promptBox('새 서랍', '', '만들기'); if (name === null) return;
@@ -3291,7 +3325,7 @@ function mineFolderHead(f, n){
   t.onclick = () => saveMf(mfolders.map(x => x.id === f.id ? { ...x, open: x.open ? 0 : 1 } : x));
   h.appendChild(t);
   if (f.sample && !readOnly) { const a = document.createElement('button'); a.className = 'mfa'; a.textContent = '↻ 새 예시로 배우기'; a.title = '예시 모형을 새로 만들고 튜토리얼을 처음부터 봐요'; a.onclick = () => createSample(true); h.appendChild(a); }
-  if (!readOnly) {
+  if (!readOnly && f.id !== '_desk') {
     const m = document.createElement('button'); m.className = 'mfa'; m.textContent = '⋯'; m.setAttribute('aria-label', '서랍 메뉴');
     m.onclick = async () => {
       const i = mfolders.findIndex(x => x.id === f.id);
@@ -3319,10 +3353,10 @@ function folderCard(f){
   const c = document.createElement('button'); c.className = 'pcard pfold';
   c.innerHTML = `<span class="fold big" aria-hidden="true"></span><span class="tx"><b></b><span></span></span>`;
   c.querySelector('b').textContent = f.name || '폴더'; c.querySelector('.tx span').textContent = ps.length ? `프로젝트 ${ps.length}개 · ${ps.slice(0, 3).map(p => p.name).join(', ')}${ps.length > 3 ? ' …' : ''}` : '비어 있어요';
-  const x = document.createElement('span'); x.className = 'pfx' + (f.x ? ' on' : ''); x.setAttribute('role', 'button'); x.setAttribute('aria-label', f.x ? '접기' : '옆으로 펼쳐 보기'); x.innerHTML = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const x = document.createElement('span'); x.className = 'pfx sqx' + (f.x ? ' on' : ''); x.setAttribute('role', 'button'); x.setAttribute('aria-label', f.x ? '접기' : '펼치기'); x.title = f.x ? '접기' : '펼치기'; x.innerHTML = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   if (ps.length && selMode !== 'team') c.appendChild(x); c.classList.toggle('xopen', !!f.x && selMode !== 'team');
   c.onclick = e => {
-    if (e.target.closest('.pfx')) { const next = pfolders.map(y => y.id === f.id ? { ...y, x: y.x ? 0 : 1 } : y); pfolders = next; renderHome(); savePf(next); return; } // ▸: 폴더 밖에서 내용물만 옆으로 펼쳐 보기
+    if (e.target.closest('.pfx')) { const next = pfolders.map(y => y.id === f.id ? { ...y, x: y.x ? 0 : 1 } : y); pfolders = next; renderHome(); savePf(next); return; } // ▸ 펼치기: 폴더 밖에서 내용물을 한 줄로 보기
     pfOpen = f.id; renderHome();
   }; return c;
 }
@@ -3333,7 +3367,8 @@ function projectSpread(p){ // 펼친 프로젝트 오른쪽에 공유된 작업�
   en.querySelector('b').textContent = `‘${p.name || '프로젝트'}’ 열기`; en.onclick = () => go('pj-' + p.id); out.push(en);
   const br = document.createElement('div'); br.className = 'gbreak'; out.push(br); return out;
 }
-const withSpread = (tl, el, p) => { tl.appendChild(el); if (pxOpen.has(p.id) && selMode !== 'team' && isMember(p) && teamIdx.some(t => inPj(t, p.id))) for (const e of projectSpread(p)) tl.appendChild(e); };
+const spreadRow = (head, items) => { const r = document.createElement('div'); r.className = 'xrow'; r.appendChild(head); for (const e of items) if (!e.classList.contains('gbreak')) r.appendChild(e); return r; }; // 펼치면 한 줄로: 좁아지면 카드가 비율대로 줄고, 더 좁으면 옆으로 넘김
+const withSpread = (tl, el, p) => { if (pxOpen.has(p.id) && selMode !== 'team' && isMember(p) && teamIdx.some(t => inPj(t, p.id))) tl.appendChild(spreadRow(el, projectSpread(p))); else tl.appendChild(el); };
 function folderSpread(f){ // 펼친 폴더 오른쪽에 프로젝트 카드 + 크게 '폴더 열기', 다음 항목은 줄바꿈
   const out = [], ps = f.pids.map(projOf).filter(p => p && isMember(p));
   for (const p of ps) { const c = projectCard(p); c.classList.add('infold'); c.classList.remove('xopen'); const bx = c.querySelector('.pxb'); if (bx) bx.remove(); out.push(c); } // 폴더 안 미리보기에서는 겹쳐 펼치지 않음
@@ -3397,7 +3432,7 @@ function renderHome(){
   $('#tfBtn').setAttribute('aria-expanded', tfOpen ? 'true' : 'false'); $('#tfBtn').classList.toggle('on', tfOpen || teamFilter !== 'all');
   $('#tfLbl').textContent = { all: '전체', pin: '고정', mine: '내 것', others: '조원 것' }[teamFilter];
   document.querySelectorAll('#teamFilter button').forEach(b => b.classList.toggle('on', b.dataset.f === teamFilter));
-  $('#newBtn').hidden = readOnly; $('#joinBtn').hidden = readOnly || localMode || homeTab !== 'team' || !!P0;
+  $('#newBtn').hidden = true; // 새로 만들기는 목록의 카드로 (위 버튼은 겹쳐서 뺌) $('#joinBtn').hidden = readOnly || localMode || homeTab !== 'team' || !!P0;
   $('#newBtn').textContent = '+ ' + (homeTab === 'team' && !P0 ? '새 프로젝트' : '새 작업물');
   $('#searchIn').placeholder = P0 ? `‘${P0.name}’ 안에서 찾기 (이름·작성자·용도)` : homeTab === 'team' ? '프로젝트 찾기' : '내 작업에서 찾기';
   $('#tabDesc').textContent = q ? '' : homeTab === 'mine'
@@ -3414,7 +3449,16 @@ function renderHome(){
     else if (!list.length && !q) ml.appendChild(emptyArt('첫 매스를 쌓아 볼까요?', '‘새 스터디’를 누르고 대지를 정한 다음, 상자를 그려 올려 보세요. 만든 작업은 여기 모여요.'));
     const byId = new Map(list.map(p => [p.id, p])), inF = new Set();
     if (!q) for (const f of mfolders) for (const id of f.ids) if (byId.has(id)) inF.add(id);
-    for (const p of list) if (!inF.has(p.id)) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true));
+    const loose = list.filter(p => !inF.has(p.id));
+    if (loose.length) {
+      const useDesk = !q && mfolders.length; // 서랍이 있을 때만 '책상 위'로 묶음 (없으면 지금처럼 그냥 목록)
+      if (useDesk) {
+        const h = mineFolderHead({ id: '_desk', name: '책상 위', open: deskOpen }, loose.length); h.classList.add('desk');
+        h.querySelector('.mft').onclick = () => { deskOpen = deskOpen ? 0 : 1; saveMf(mfolders); };
+        ml.appendChild(h);
+        if (deskOpen || selMode === 'mine') { const box = document.createElement('div'); box.className = 'mdesk plist'; for (const p of loose) box.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true)); ml.appendChild(box); fitDesk(box); }
+      } else for (const p of loose) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true));
+    }
     if (!q) for (const f of mfolders) {
       const ps = f.ids.map(id => byId.get(id)).filter(Boolean);
       ml.appendChild(mineFolderHead(f, ps.length));
@@ -3444,7 +3488,7 @@ function renderHome(){
     const inFolder = new Set(pfolders.flatMap(f => f.pids));
     const mine = projects.filter(isMember).filter(p => q || !inFolder.has(p.id)).filter(p => matches(hay([p.name, ...[p.by, ...p.members].map(who)])));
     if (!readOnly && !q && selMode !== 'team') tl.appendChild(newProjectStack());
-    if (!q) for (const f of pfolders) { const fc = folderCard(f); if (f.x && selMode !== 'team' && fc.classList.contains('xopen')) { tl.appendChild(fc); for (const e of folderSpread(f)) tl.appendChild(e); } else tl.appendChild(fc); } // 펼치면 그 자리에서 이어지고 다음 항목부터 줄바꿈
+    if (!q) for (const f of pfolders) { const fc = folderCard(f); if (f.x && selMode !== 'team' && fc.classList.contains('xopen')) tl.appendChild(spreadRow(fc, folderSpread(f))); else tl.appendChild(fc); } // 펼치면 그 자리에서 이어지고 다음 항목부터 줄바꿈
     for (const p of mine) withSpread(tl, selWrap(projectCard(p), 'team', p.id, p.by === me), p);
     if (!mine.length && !q && !pfolders.length) tl.appendChild(emptyArt('조원과 함께 쌓아요', '‘새 프로젝트’를 만들고 초대코드를 보내면, 공유한 작업물을 서로 보고 피드백할 수 있어요.'));
     const ex = exampleItems();
@@ -3506,10 +3550,17 @@ function hrow(key, title, nodes){
 }
 /* ---------- 여러 개 골라서 휴지통으로 ---------- */
 function selWrap(el, scope, id, can){
-  if (selMode !== scope + (curProj ? ':' + curProj : '') && selMode !== scope) return el;
+  if (selMode !== scope + (curProj ? ':' + curProj : '') && selMode !== scope) { // 평소에도 왼쪽 위 동그라미: 누르면 바로 고르기 시작
+    if (can && !readOnly && !(localMode && scope === 'team')) {
+      const b = document.createElement('button'); b.className = 'selc'; b.setAttribute('aria-label', '고르기');
+      b.onclick = e => { e.preventDefault(); e.stopPropagation(); selMode = scope; selIds.clear(); selIds.add(id); renderHome(); };
+      el.classList.add('hasselc'); el.appendChild(b);
+    }
+    return el;
+  }
   el.classList.add('selmode'); el.classList.toggle('picked', selIds.has(id)); el.classList.toggle('nosel', !can);
   el.dataset.selId = id; if (can) el.dataset.selCan = '1';
-  el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!can) { toast(scope === 'team' ? '내가 만든 프로젝트만 고를 수 있어요' : '고를 수 없어요'); return; } selIds.has(id) ? selIds.delete(id) : selIds.add(id); renderHome(); }, true);
+  el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!can) { toast(scope === 'team' ? '내가 만든 프로젝트만 고를 수 있어요' : '고를 수 없어요'); return; } selIds.has(id) ? selIds.delete(id) : selIds.add(id); if (!selIds.size) selMode = null; renderHome(); }, true); // 다 풀면 고르기 끝
   return el;
 }
 /* ---------- 고르기 중: 카드를 누른 채 옆으로 밀면 끌어서 여러 개 고르기 (위아래로 먼저 밀면 그냥 스크롤) ---------- */
@@ -3566,12 +3617,22 @@ function selWrap(el, scope, id, can){
   const end = e => {
     if (!ds || (e && e.pointerId !== ds.id)) return;
     const was = ds.on, done = ds.done; cancelAnimationFrame(ds.raf); ds = null;
-    if (was) { skipClick = true; setTimeout(() => { skipClick = false; }, 350); done(); }
+    if (was) { skipClick = true; setTimeout(() => { skipClick = false; }, 350); if (done === renderHome && !selIds.size) selMode = null; done(); }
   };
   addEventListener('pointerup', end, true);
   addEventListener('pointercancel', e => { if (ds && !ds.on) ds = null; else end(e); }, true);
   addEventListener('touchmove', e => { if (ds && ds.on) e.preventDefault(); }, { passive: false, capture: true }); // 고르는 중엔 화면이 따라 밀리지 않게 (스크롤은 끝에서 자동으로)
   addEventListener('click', e => { if (skipClick) { skipClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+}
+// 3D 수치 줄: 'short'(핵심 3개) · 'full'(전부) · 'off'(접음) — 기본 조작은 short부터, 전문가 조작은 full부터 · I 키로 바꿈
+function statsMode(){ let m = null; try { m = localStorage.getItem('mass-stats'); } catch (e) {} return m === 'short' || m === 'full' || m === 'off' ? m : (keys3d === 'sketchup' ? 'full' : 'short'); }
+const statsFull = () => statsMode() === 'full';
+function setStatsMode(m){ try { localStorage.setItem('mass-stats', m); } catch (e) {} refreshUI(); }
+function cycleStats(){ const m = statsMode(); setStatsMode(m === 'short' ? 'full' : m === 'full' ? 'off' : 'short'); }
+function statsToggle(st){
+  const m = statsMode(), b = document.createElement('button'); b.className = 'stx';
+  b.textContent = m === 'short' ? '더보기 ▾' : m === 'full' ? '접기 ▴' : '수치 ▾'; b.title = '수치 줄 펴기·접기 (I)';
+  b.onclick = e => { e.stopPropagation(); cycleStats(); }; st.appendChild(b);
 }
 function renderSelBar(){
   const bar = $('#selBar'); bar.textContent = '';
@@ -3579,7 +3640,7 @@ function renderSelBar(){
   if (!scope || readOnly || localMode && scope === 'team') return;
   const pool = scope === 'mine' ? drafts.filter(p => p.madeIn !== 'project') : projects.filter(p => p.by === me);
   const btn = (t, fn, cls) => { const b = document.createElement('button'); b.className = 'btn sm' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; bar.appendChild(b); };
-  if (selMode !== scope) { if (scope === 'mine' && store) btn('+ 서랍', () => newMineFolder()); if (pool.length) btn('선택', () => { selMode = scope; selIds.clear(); renderHome(); }); return; }
+  if (selMode !== scope) { if (scope === 'mine' && store) btn('+ 서랍', () => newMineFolder()); return; } // '선택' 버튼 없음: 카드 왼쪽 위 동그라미로 바로 골라요
   const n = selIds.size, lab = document.createElement('span'); lab.className = 'seln'; lab.textContent = n ? `${n}개 고름` : '눌러서 고르세요'; bar.appendChild(lab);
   btn(n === pool.length ? '모두 풀기' : '모두 고르기', () => { if (selIds.size === pool.length) selIds.clear(); else pool.forEach(p => selIds.add(p.id)); renderHome(); });
   if (n && scope === 'mine') btn('서랍으로', () => moveToMineFolder([...selIds]));
@@ -3591,7 +3652,7 @@ function renderSelBar(){
     selMode = null; selIds.clear(); renderHome();
     toast(`프로젝트 ${ids.length}개를 휴지통으로 옮겼어요`, { label: '되돌리기', fn: async () => { for (const id of ids) await setTrashed('prj/' + id, false).catch(() => {}); } });
   }, 'danger');
-  btn('그만', () => { selMode = null; selIds.clear(); renderHome(); });
+  btn('끝내기', () => { selMode = null; selIds.clear(); renderHome(); });
 }
 /* ---------- 휴지통 ---------- */
 function renderTrash(){
@@ -4605,6 +4666,13 @@ function refreshUI(){
       chip('대지', `${cellsStr(P.siteW)}×${cellsStr(P.siteD)}칸`),
       chip('1칸', f2(P.grid) + 'm')
     );
+  } else if (!statsFull()) { // 기본 조작: 핵심 3개만 · 누르면 전부
+    st.append(
+      chip('연면적', f1(s.gfa) + '㎡'),
+      chip('건폐율' + (P.bcrLimit ? ' / ' + f2(P.bcrLimit) + '%' : ''), f1(s.bcr) + '%', bcrOver),
+      chip('용적률' + (P.farLimit ? ' / ' + f2(P.farLimit) + '%' : ''), f1(s.far) + '%', farOver)
+    );
+    statsToggle(st);
   } else {
     st.append(
       chip('대지 ' + f2(P.siteW) + '×' + f2(P.siteD) + 'm', f1(s.site) + '㎡'),
@@ -4617,7 +4685,9 @@ function refreshUI(){
     if (s.under) st.append(chip('지하 (용적률 제외)', `${s.under}개 층 · ${f1(s.gfaB)}㎡`));
     if (s.gfaP > 0) st.append(chip('지상 주차 (용적률 제외)', f1(s.gfaP) + '㎡'));
     st.append(chip('최고 높이', s.floors + '층 · ' + f1(s.height) + 'm'), chip('격자 · 층고', (P.snap ? f2(P.grid) : '자유') + ' · ' + f2(P.floorH) + 'm'));
+    statsToggle(st);
   }
+  st.classList.toggle('folded', !study && statsMode() === 'off');
   // 보기 전용 배너
   const viewing = edKind !== 'draft';
   $('#viewBanner').hidden = !viewing;
@@ -4703,8 +4773,8 @@ function refreshUI(){
   else if (multiPick) h = uiMode === 'study' ? '탭할 때마다 선택에 더하거나 빼요' : '화면을 끌어 네모로 감싸면 그 안의 상자를 모두 골라요 · 짧게 누르면 하나씩 더하고 빼요';
   else if (uiMode !== 'study' && keysEff() === 'sketchup' && hasMouse() && !sel) h = '빈 곳에서 끌면 네모로 여러 개 골라요 · 휠 클릭으로 돌리고 Shift+휠 클릭으로 옮겨요';
   else if (sb.length > 1) h = '선택한 것을 끌면 같이 움직여요 · 그룹 안 하나만 고르려면 한 번 더 탭';
-  else if (b && sizeMode === b.id && !study) h = '수정 모드 · 파란 손잡이로 앞뒤·양옆·위아래를 늘이고 줄여요 · 바깥을 누르면 끝나요';
-  else if (b) h = selSet.size === 1 ? '상자를 끌면 위치가 바뀌어요 · 두 번 누르거나 길게 누르면 수정 모드' : '파란 점을 끌면 크기·높이, 상자를 끌면 위치가 바뀌어요';
+  else if (b && sizeMode === b.id && !study) h = '크기 모드 · 손잡이로 앞뒤·양옆·위아래를 늘이고 줄여요 · 바깥을 누르면 끝나요';
+  else if (b) h = selSet.size === 1 ? '상자를 끌면 위치가 바뀌어요 · 두 번 누르면 크기 모드' : '파란 점을 끌면 크기·높이, 상자를 끌면 위치가 바뀌어요';
   else h = P.boxes.length ? '상자를 탭해서 선택하세요' : '‘추가’를 누르고 대지를 탭하세요';
   if (!drag || !drag.type) $('#hint').textContent = h;
   try { ux3Refresh(b, sb, study, ro); } catch (e) {}
@@ -5112,7 +5182,7 @@ const TOURS = {
     ['#r2Btn', '보기 설정', '글자(이름·설명 / 크기)와 경계선 보기를 바꿔요.'],
     [null, '마우스 조작', '기본 조작: 왼쪽 끌기 = 돌리기 · 오른쪽 끌기 = 화면 이동 · 휠 = 확대 · 도형은 ◎ 이동 손잡이로 옮겨요 (빨강 = X축 폭, 초록 = Y축 깊이, 파랑 = Z축 위아래)\n전문가 조작 (SketchUp 방식): 휠 클릭 끌기 = 돌리기 · Shift + 휠 클릭 끌기 = 화면 이동 · 도형 왼쪽 끌기 = 옮기기 · 빈 곳 왼쪽 끌기 = 네모로 고르기\n‘자유’로 옮기면 위·아래에서 볼 땐 앞뒤·양옆, 옆에서 볼 땐 옆·위아래로 움직여요\n둘 다: 오른쪽 짧게 누르기 = 보조 메뉴 · 메뉴 → ‘조작 방식’에서 바꿔요'],
     ['#r2mBtn', '메뉴', '레퍼런스·플랜·대지·댓글·내보내기가 여기 있어요.'],
-    ['#sheet', '편집 창', '상자를 고르면 열려요. 이름·설명, 모양, 45° 회전이 있어요. 고른 도형을 두 번 누르거나 길게 누르면(또는 ‘수정 모드’를 켜고 누르면) 그 도형만 가까이 보이며 앞뒤·양옆·위아래 손잡이로 늘이고 줄여요. 바깥을 누르면 끝나요.'],
+    ['#sheet', '편집 창', '상자를 고르면 열려요. 이름·설명, 크기 숫자 입력, 회전이 있어요. 옮기기·돌리기·늘이기는 화면 아래 이동·회전·크기 버튼(기즈모)으로 해요. 고른 도형을 두 번 누르면 크기 모드로 바뀌어요. 바깥을 누르면 끝나요.'],
     [null, '여러 개 고르기', '도형을 누르면 그것 하나만 골라져요.\n하나를 고른 뒤 다른 도형을 두 번 누르거나 길게 누르면 같이 골라져요. 이미 고른 도형을 길게 누르면 빠져요.\nPC에서는 Shift를 누른 채 눌러도 돼요.'],
     [null, '키보드 단축키 (스케치업과 같은 키도 돼요)', 'Space·V·M 선택 · R 사각형 추가 · C 원 추가 · O 투시로 돌리기 · Z 시점 초기화 · Shift+Z 전체 보기\n고른 도형: M 이동 · Q 회전 · S 크기 모드 · P 수정 모드(가까이 보기) · 1 평면 · 2 입면 · 3 아이소 · F 전체 보기 · E·Delete 지우기 · G 그룹 · PageUp/PageDown 한 층 위·아래\nCtrl(⌘)+Z 되돌리기 · Ctrl(⌘)+Y 다시 실행 · Ctrl(⌘)+C 복사 · Ctrl(⌘)+V 붙여넣기(다른 층 대지를 보고 있으면 그 층에) · Ctrl(⌘)+X 잘라내기 · Ctrl(⌘)+D 복제 · 방향키 이동 · Esc 수정 모드·선택 풀기']
   ]
@@ -5325,7 +5395,7 @@ cv.addEventListener('pointerdown', e => {
       const h = pick({ clientX: d0.x, clientY: d0.y }); if (!h) return;
       const b = getBox(h.object.userData.id); if (!b) return;
       const grp = groupOf(b).map(x => x.id), on = selSet.has(b.id);
-      if (on && selSet.size === 1 && !b.lock) { down = null; tap3 = { id: null, t: 0, prev: [] }; grabFx(); enterEdit3(b.id); return; } // 고른 도형을 길게 누르면 수정 모드
+      if (on && selSet.size === 1 && !b.lock) { down = null; tap3 = { id: null, t: 0, prev: [] }; grabFx(); setGz3('size'); return; } // 고른 도형을 길게 누르면 수정 모드
       if (on && selSet.size <= grp.length) return;
       if (drag) { P = JSON.parse(drag.start); drag = null; controls.enabled = true; }
       const next = new Set(selSet); for (const id of grp) on ? next.delete(id) : next.add(id);
@@ -5474,8 +5544,8 @@ function onTap(e){
     if (!h) { if (!multiPick) clearSel(); }
     else {
       const b = getBox(h.object.userData.id), grp = groupOf(b).map(x => x.id), now = performance.now();
-      if (editTap3 && !edRO() && !e.shiftKey) { enterEdit3(b.id); return; }
-      if (!edRO() && tap3.id === b.id && now - tap3.t < DBL_MS && tap3.prev.length === 1 && tap3.prev[0] === b.id) { tap3 = { id: null, t: 0, prev: [] }; enterEdit3(b.id); return; } // 고른 도형을 두 번 누르면 수정 모드
+
+      if (!edRO() && tap3.id === b.id && now - tap3.t < DBL_MS && tap3.prev.length === 1 && tap3.prev[0] === b.id) { tap3 = { id: null, t: 0, prev: [] }; setGz3(gz3 === 'size' ? 'move' : 'size'); return; } // 고른 도형을 두 번 누르면 수정 모드
       const dbl = tap3.id === b.id && now - tap3.t < DBL_MS && tap3.prev.length && !tap3.prev.includes(b.id);
       if (dbl) tap3Keep = tap3.prev;
       tap3 = { id: b.id, t: now, prev: dbl ? [] : [...selSet] };
@@ -5530,13 +5600,14 @@ window.addEventListener('keydown', e => {
     if (k === 'm' && selSet.size && mode === 'select') { setGz3('move'); return; } // M 이동 · Q 회전 · S 크기 (스케치업과 같은 키)
     if (k === ' ' || k === 'v' || k === 'm') { e.preventDefault(); mode = 'select'; refreshUI(); return; }
     if (k === 'r' || k === 'c') { mode = 'add'; addShape = k === 'r' ? 'rect' : 'circle'; refreshUI(); return; }
-    if (k === 'p' && one) { sizeMode === sel ? exitEdit3() : enterEdit3(sel); return; }
+    if (k === 'p' && one) { setGz3(gz3 === 'size' ? 'move' : 'size'); return; } // 예전 수정 모드 키도 크기 기즈모로
     if (k === 's' && one) { setGz3(gz3 === 'size' ? 'move' : 'size'); return; }
     if (k === 'q' && selSet.size) { setGz3(gz3 === 'rot' ? 'move' : 'rot'); return; }
     if (k === 'e' && selSet.size) { act('del'); return; }
     if (k === 'z' && e.shiftKey) { fitAll3(); return; } // 2D와 같게: Shift+Z = 전체 보기
     if (k === 'z') { if (edCam) exitEdit3(); setView(view); return; }
     if (k === 'o') { setView('persp'); return; }
+    if (k === 'i') { cycleStats(); return; } // I: 수치 줄 핵심만 → 전부 → 접기
     if (k === '1' || k === '2' || k === '3') { if (edCam) exitEdit3(); const vb = document.querySelector(`#views button[data-v=${{ 1: 'plan', 2: 'elev', 3: 'iso' }[k]}]`); if (vb && !(k === '2' && view === 'elev')) vb.click(); return; } // 숫자키 시점: 1 평면 · 2 입면(정면) · 3 아이소(축측)
     if (k === 'f') { fitAll3(); return; } // F = 맞춤(전체 보기)
     if (k === 'g' && selSet.size > 1) { act('group'); return; }
@@ -9256,7 +9327,7 @@ function openKeys3d(first){
     m.querySelectorAll('.kopt').forEach(b => b.onclick = () => { m.dataset.pick = b.dataset.k; m.querySelectorAll('.kopt').forEach(x => x.classList.toggle('on', x === b)); });
     $('#kmCancel').onclick = () => { m.hidden = true; };
     $('#kmOk').onclick = () => {
-      keys3d = m.dataset.pick === 'sketchup' ? 'sketchup' : 'mobile'; try { localStorage.setItem('mass-3d-keys', keys3d); } catch (e) {} savePrefs();
+      keys3d = m.dataset.pick === 'sketchup' ? 'sketchup' : 'mobile'; keys2d = keys3d === 'sketchup' ? 'expert' : 'basic'; try { localStorage.setItem('mass-3d-keys', keys3d); localStorage.setItem('mass-2d-keys', keys2d); } catch (e) {} // 한 번 고르면 2D·3D 같이 savePrefs();
       m.hidden = true; applyKeys(); refreshUI(); toast(keys3d === 'sketchup' ? '전문가 조작(SketchUp 방식)으로 바꿨어요' : '기본 조작으로 바꿨어요');
     };
   }
@@ -9548,7 +9619,7 @@ function openCtx3(x, y){
   const it = [];
   if (sb.length && !ro) {
     it.push(['선택 보기', focusSel3]);
-    if (one && !lk) it.push(['도형 수정', () => enterEdit3(one.id), 'P']);
+    if (one && !lk) it.push(['크기 바꾸기', () => setGz3('size'), 'S']);
     if (!lk) it.push(['복제', () => act('dup'), 'Ctrl+D']);
     if (one && !lk) it.push(['오른쪽으로 45° 돌리기', () => act('rotR'), 'Q'], ['왼쪽으로 45° 돌리기', () => act('rotL')]);
     if (!lk) it.push(['한 층 위로', () => act('lvU'), 'PgUp'], ['한 층 아래로', () => act('lvD'), 'PgDn']);
@@ -9646,7 +9717,7 @@ function openKeys2d(first){
     m.querySelectorAll('.kopt').forEach(b => b.onclick = () => { m.dataset.pick = b.dataset.k; m.querySelectorAll('.kopt').forEach(x => x.classList.toggle('on', x === b)); });
     $('#k2Cancel').onclick = () => { m.hidden = true; };
     $('#k2Ok').onclick = () => {
-      keys2d = m.dataset.pick === 'expert' ? 'expert' : 'basic'; try { localStorage.setItem('mass-2d-keys', keys2d); } catch (e) {} savePrefs();
+      keys2d = m.dataset.pick === 'expert' ? 'expert' : 'basic'; keys3d = keys2d === 'expert' ? 'sketchup' : 'mobile'; try { localStorage.setItem('mass-2d-keys', keys2d); localStorage.setItem('mass-3d-keys', keys3d); applyKeys(); } catch (e) {} // 한 번 고르면 2D·3D 같이 savePrefs();
       m.hidden = true; x4Cancel(); refreshUI(); x4Label(); toast(keys2d === 'expert' ? '스터디를 전문가 조작(CAD 방식)으로 바꿨어요' : '스터디를 기본 조작으로 바꿨어요');
     };
   }
