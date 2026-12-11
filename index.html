@@ -1807,6 +1807,28 @@ button:not(:disabled):active{transform:scale(.97)}
 /* 책상 위(서랍 밖): 두 줄 높이만 보이고 안에서 위아래로 */
 .mfhead.desk{margin-top:4px;border-top:0;padding-top:0}
 .mdesk{grid-column:1/-1;overflow-y:auto;overscroll-behavior-y:contain;padding:2px 2px 6px;margin:-2px}
+
+/* 작업물 고르기: 고른 카드는 옅어지고 가운데 큰 ✓ (레퍼런스 사진은 그대로) */
+.card.selmode::after,.pcard.selmode::after{display:none}
+.card.selmode.picked,.pcard.selmode.picked{outline:2.5px solid var(--sel,#2c5a8c);outline-offset:-1px}
+.card.selmode.picked::before,.pcard.selmode.picked::before{content:'';position:absolute;inset:0;background:rgba(251,250,246,.6);z-index:2;pointer-events:none;border-radius:inherit}
+.card.selmode.picked::after,.pcard.selmode.picked::after{display:block;content:'';position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.25);background:var(--sel,#2c5a8c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3L15 7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/32px no-repeat;z-index:3;pointer-events:none}
+/* 서랍 색 */
+.mfhead.hasc .mft b{display:flex;align-items:center;gap:8px}
+.mfhead.hasc .mft b::before{content:'';width:12px;height:12px;border-radius:3px;background:var(--mfc)}
+.mfhead.hasc{border-top-color:color-mix(in srgb,var(--mfc) 55%,var(--line))}
+
+/* 서랍 정리 창 */
+.mfol{display:flex;flex-direction:column;gap:2px;max-height:60vh;overflow:auto}
+.mforow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:8px;background:var(--panel)}
+.mforow.drag{background:#fffdf7;box-shadow:0 4px 14px rgba(0,0,0,.15);position:relative;z-index:2}
+.mforow.gone{opacity:.4}.mforow.gone .mfonm{text-decoration:line-through}
+.mfosw{width:28px;height:28px;flex:none;border-radius:7px;border:1px solid var(--line);padding:0}
+.mfosw.none{background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(0,0,0,.08) 5px 6px) !important}
+.mfonm{flex:1;min-width:0;height:40px;border:1px solid transparent;border-radius:8px;padding:0 8px;font-size:16px;background:transparent}
+.mfonm:focus{border-color:var(--line);background:#fff}
+.mfodel{width:32px;height:32px;flex:none;border:0;background:none;color:var(--mute);font-size:20px;border-radius:6px}
+.mfohd{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);touch-action:none;cursor:grab}
 </style>
 <script type="importmap">
 {"imports":{
@@ -3296,6 +3318,7 @@ function startPresence(){
 // 프로젝트 폴더 (나만 보는 정리용)
 /* ---------- 내 작업 서랍: 이름 옆 ▾로 아래로 접고 펴기 (접은 상태도 계정에 저장) ---------- */
 let mfolders = [], deskOpen = 1;
+const MF_COLORS = [['none', '없음'], ['#a3492f', '벽돌'], ['#d49a3c', '황토'], ['#6f8f6a', '세이지'], ['#3f6f9a', '청사진'], ['#8a6fb0', '보라'], ['#4b4e54', '먹색']];
 function fitDesk(box){ // 카드 두 줄 높이까지만 보이고 나머지는 안에서 스크롤
   requestAnimationFrame(() => { const c = box.querySelector(':scope > *'); if (!c) return; const gap = parseFloat(getComputedStyle(box).rowGap) || 14; box.style.maxHeight = Math.ceil(c.getBoundingClientRect().height * 2 + gap + 6) + 'px'; });
 }
@@ -3303,6 +3326,34 @@ addEventListener('resize', () => { document.querySelectorAll('.mdesk').forEach(f
 const mfPath = () => `data/users/${me}/_/mfolders`;
 async function saveMf(list){ mfolders = list; renderHome(); try { await store.save(mfPath(), { list, desk: deskOpen }); } catch (e) { toast(saveErrMsg(e)); } }
 const mfClean = (list, ids) => list.map(f => ({ ...f, ids: f.ids.filter(id => !ids.includes(id)) }));
+// 서랍 정리: 한 창에서 순서(⠿ 끌기)·이름·색을 한꺼번에 (디스코드 채널 정리처럼)
+function organizeDrawers(){
+  if (!mfolders.length) { toast('아직 서랍이 없어요'); return; }
+  let m = $('#mfOrg');
+  if (!m) { m = document.createElement('div'); m.className = 'modal'; m.id = 'mfOrg'; m.hidden = true; m.innerHTML = '<div class="mbox" role="dialog" aria-labelledby="mfoT"><h2 id="mfoT">서랍 정리</h2><p class="sub" style="margin:-4px 0 0">오른쪽 ⠿를 잡고 끌어 순서를 바꿔요. 이름은 바로 고치고, 색 네모를 누르면 색이 바뀌어요.</p><div class="mfol" id="mfoL"></div><div class="mact"><button class="btn" id="mfoX">취소</button><button class="btn primary" id="mfoOk">완료</button></div></div>'; document.body.appendChild(m); m.addEventListener('click', e => { if (e.target === m) m.hidden = true; }); }
+  const L = $('#mfoL'); L.textContent = '';
+  const work = mfolders.map(f => ({ ...f }));
+  for (const f of work) {
+    const r = document.createElement('div'); r.className = 'mforow'; r._f = f;
+    const sw = document.createElement('button'); sw.className = 'mfosw'; sw.setAttribute('aria-label', '색 바꾸기');
+    const paint = () => { sw.style.background = f.c || 'transparent'; sw.classList.toggle('none', !f.c); }; paint();
+    sw.onclick = () => { const i = MF_COLORS.findIndex(([id]) => id === (f.c || 'none')); const nx = MF_COLORS[(i + 1) % MF_COLORS.length][0]; f.c = nx === 'none' ? '' : nx; paint(); };
+    const nm = document.createElement('input'); nm.className = 'mfonm'; nm.maxLength = 24; nm.value = f.name || ''; nm.oninput = () => { f.name = nm.value; };
+    const del = document.createElement('button'); del.className = 'mfodel'; del.textContent = '×'; del.title = '서랍 없애기 (안의 작업은 책상 위로)'; del.onclick = () => { f._del = !f._del; r.classList.toggle('gone', f._del); };
+    const hd = document.createElement('span'); hd.className = 'mfohd'; hd.setAttribute('aria-label', '끌어서 순서 바꾸기'); hd.innerHTML = '<svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg>';
+    hd.addEventListener('pointerdown', e => {
+      e.preventDefault(); r.classList.add('drag'); const pid = e.pointerId; // DOM에서 자리를 옮기면 포인터 잡기가 풀려서 창 전체에서 들음
+      const mv = ev => { const rows = [...L.children].filter(x => x !== r); let before = null; for (const x of rows) { const b = x.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = x; break; } } if (before) L.insertBefore(r, before); else L.appendChild(r); };
+      const mv2 = ev => { if (ev.pointerId === pid) { ev.preventDefault(); mv(ev); } };
+      const up = ev => { if (ev.pointerId !== pid) return; r.classList.remove('drag'); removeEventListener('pointermove', mv2); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+      addEventListener('pointermove', mv2, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+    r.append(sw, nm, del, hd); L.appendChild(r);
+  }
+  $('#mfoX').onclick = () => { m.hidden = true; };
+  $('#mfoOk').onclick = () => { m.hidden = true; const next = [...L.children].map(r => r._f).filter(f => !f._del).map(({ _del, ...f }) => ({ ...f, name: (f.name || '').trim().slice(0, 24) || '서랍' })); saveMf(next); toast('서랍을 정리했어요'); };
+  m.hidden = false;
+}
 async function newMineFolder(ids){
   const name = await promptBox('새 서랍', '', '만들기'); if (name === null) return;
   const nm = (name || '새 서랍').slice(0, 24), sel = ids || [];
@@ -3322,6 +3373,7 @@ function mineFolderHead(f, n){
   const t = document.createElement('button'); t.className = 'mft'; t.setAttribute('aria-expanded', f.open ? 'true' : 'false');
   t.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b><span class="n"></span>';
   t.querySelector('b').textContent = f.name || '서랍'; t.querySelector('.n').textContent = n;
+  if (f.c) { h.style.setProperty('--mfc', f.c); h.classList.add('hasc'); }
   t.onclick = () => saveMf(mfolders.map(x => x.id === f.id ? { ...x, open: x.open ? 0 : 1 } : x));
   h.appendChild(t);
   if (f.sample && !readOnly) { const a = document.createElement('button'); a.className = 'mfa'; a.textContent = '↻ 새 예시로 배우기'; a.title = '예시 모형을 새로 만들고 튜토리얼을 처음부터 봐요'; a.onclick = () => createSample(true); h.appendChild(a); }
@@ -3329,8 +3381,10 @@ function mineFolderHead(f, n){
     const m = document.createElement('button'); m.className = 'mfa'; m.textContent = '⋯'; m.setAttribute('aria-label', '서랍 메뉴');
     m.onclick = async () => {
       const i = mfolders.findIndex(x => x.id === f.id);
-      const k = await pickBox(f.name || '서랍', '', [{ id: 'ren', label: '이름 바꾸기' }, ...(i > 0 ? [{ id: 'up', label: '위로 올리기' }] : []), ...(i < mfolders.length - 1 ? [{ id: 'down', label: '아래로 내리기' }] : []), { id: 'del', label: '서랍 없애기 (안의 작업은 맨 위로)' }], null);
+      const k = await pickBox(f.name || '서랍', '', [{ id: 'ren', label: '이름 바꾸기' }, { id: 'col', label: '색 바꾸기' }, ...(mfolders.length > 1 ? [{ id: 'org', label: '서랍 정리 · 순서·이름·색 한꺼번에' }] : []), { id: 'del', label: '서랍 없애기 (안의 작업은 맨 위로)' }], null);
       if (k === 'ren') { const nm = await promptBox('서랍 이름', f.name, '바꾸기'); if (nm) saveMf(mfolders.map(x => x.id === f.id ? { ...x, name: nm.slice(0, 24) } : x)); }
+      if (k === 'col') { const c = await pickBox('서랍 색', '서랍 이름 옆에 표시돼요', MF_COLORS.map(([id, label]) => ({ id, label })), f.c || 'none'); if (c) saveMf(mfolders.map(x => x.id === f.id ? { ...x, c: c === 'none' ? '' : c } : x)); }
+      if (k === 'org') organizeDrawers();
       if (k === 'up' || k === 'down') { const l = mfolders.slice(), j = k === 'up' ? i - 1 : i + 1; [l[i], l[j]] = [l[j], l[i]]; saveMf(l); }
       if (k === 'del') saveMf(mfolders.filter(x => x.id !== f.id));
     };
@@ -3550,17 +3604,10 @@ function hrow(key, title, nodes){
 }
 /* ---------- 여러 개 골라서 휴지통으로 ---------- */
 function selWrap(el, scope, id, can){
-  if (selMode !== scope + (curProj ? ':' + curProj : '') && selMode !== scope) { // 평소에도 왼쪽 위 동그라미: 누르면 바로 고르기 시작
-    if (can && !readOnly && !(localMode && scope === 'team')) {
-      const b = document.createElement('button'); b.className = 'selc'; b.setAttribute('aria-label', '고르기');
-      b.onclick = e => { e.preventDefault(); e.stopPropagation(); selMode = scope; selIds.clear(); selIds.add(id); renderHome(); };
-      el.classList.add('hasselc'); el.appendChild(b);
-    }
-    return el;
-  }
+  if (selMode !== scope + (curProj ? ':' + curProj : '') && selMode !== scope) return el;
   el.classList.add('selmode'); el.classList.toggle('picked', selIds.has(id)); el.classList.toggle('nosel', !can);
   el.dataset.selId = id; if (can) el.dataset.selCan = '1';
-  el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!can) { toast(scope === 'team' ? '내가 만든 프로젝트만 고를 수 있어요' : '고를 수 없어요'); return; } selIds.has(id) ? selIds.delete(id) : selIds.add(id); if (!selIds.size) selMode = null; renderHome(); }, true); // 다 풀면 고르기 끝
+  el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!can) { toast(scope === 'team' ? '내가 만든 프로젝트만 고를 수 있어요' : '고를 수 없어요'); return; } selIds.has(id) ? selIds.delete(id) : selIds.add(id); renderHome(); }, true);
   return el;
 }
 /* ---------- 고르기 중: 카드를 누른 채 옆으로 밀면 끌어서 여러 개 고르기 (위아래로 먼저 밀면 그냥 스크롤) ---------- */
@@ -3617,7 +3664,7 @@ function selWrap(el, scope, id, can){
   const end = e => {
     if (!ds || (e && e.pointerId !== ds.id)) return;
     const was = ds.on, done = ds.done; cancelAnimationFrame(ds.raf); ds = null;
-    if (was) { skipClick = true; setTimeout(() => { skipClick = false; }, 350); if (done === renderHome && !selIds.size) selMode = null; done(); }
+    if (was) { skipClick = true; setTimeout(() => { skipClick = false; }, 350); done(); }
   };
   addEventListener('pointerup', end, true);
   addEventListener('pointercancel', e => { if (ds && !ds.on) ds = null; else end(e); }, true);
@@ -3640,7 +3687,7 @@ function renderSelBar(){
   if (!scope || readOnly || localMode && scope === 'team') return;
   const pool = scope === 'mine' ? drafts.filter(p => p.madeIn !== 'project') : projects.filter(p => p.by === me);
   const btn = (t, fn, cls) => { const b = document.createElement('button'); b.className = 'btn sm' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; bar.appendChild(b); };
-  if (selMode !== scope) { if (scope === 'mine' && store) btn('+ 서랍', () => newMineFolder()); return; } // '선택' 버튼 없음: 카드 왼쪽 위 동그라미로 바로 골라요
+  if (selMode !== scope) { if (scope === 'mine' && store) { if (mfolders.length > 1) btn('서랍 정리', () => organizeDrawers()); btn('+ 서랍', () => newMineFolder()); } if (pool.length) btn('선택', () => { selMode = scope; selIds.clear(); renderHome(); }); return; }
   const n = selIds.size, lab = document.createElement('span'); lab.className = 'seln'; lab.textContent = n ? `${n}개 고름` : '눌러서 고르세요'; bar.appendChild(lab);
   btn(n === pool.length ? '모두 풀기' : '모두 고르기', () => { if (selIds.size === pool.length) selIds.clear(); else pool.forEach(p => selIds.add(p.id)); renderHome(); });
   if (n && scope === 'mine') btn('서랍으로', () => moveToMineFolder([...selIds]));
