@@ -1799,11 +1799,11 @@ button:not(:disabled):active{transform:scale(.97)}
 .stats .stx{align-self:center;border:0;background:transparent;color:var(--mute);font-size:12.5px;padding:0 10px;white-space:nowrap;min-height:32px}
 .stats.folded > :not(.stx){display:none}
 
-/* 펼치기: 한 줄 (좁아지면 비율대로 줄고, 더 좁으면 옆으로 넘김) */
-.xrow{grid-column:1/-1;display:flex !important;flex-wrap:nowrap !important;gap:14px;align-items:stretch;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:4px;scroll-snap-type:x proximity}
-.xrow > *{flex:0 1 260px;min-width:170px;scroll-snap-align:start}
-.xrow > .pcard.pfold{flex-basis:240px;align-self:stretch}
-.xrow > .pcard.pfenter{flex-basis:200px;min-width:150px}
+/* 펼치기: 한 줄 · 카드 폭은 목록 한 칸과 같게(펼쳐도 크기 그대로) · 넘치면 옆으로 */
+.xrow{grid-column:1/-1;display:grid !important;grid-auto-flow:column;grid-auto-columns:var(--colw,224px);gap:14px;align-items:start;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:4px;scroll-snap-type:x proximity}
+.xrow > *{min-width:0;scroll-snap-align:start}
+.xrow > .pcard.pfold{align-self:start}
+.xrow > .pcard.pfenter{align-self:stretch}
 /* 책상 위(서랍 밖): 두 줄 높이만 보이고 안에서 위아래로 */
 .mfhead.desk{margin-top:4px;border-top:0;padding-top:0}
 .mdesk{grid-column:1/-1;overflow-y:auto;overscroll-behavior-y:contain;padding:2px 2px 6px;margin:-2px}
@@ -1829,6 +1829,13 @@ button:not(:disabled):active{transform:scale(.97)}
 .mfonm:focus{border-color:var(--line);background:#fff}
 .mfodel{width:32px;height:32px;flex:none;border:0;background:none;color:var(--mute);font-size:20px;border-radius:6px}
 .mfohd{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);touch-action:none;cursor:grab}
+
+/* 찐빠: 줄 높이를 맞출 때 남는 높이는 미리보기 칸이 가져가고(표제란 아래 빈칸 없음), 펼치기 네모가 세 번째 미리보기를 가리지 않게 */
+.card > .th{flex:1 0 auto}
+.card > .tblock{flex:0 0 auto}
+.pcard > .pthumbs{flex:1 0 auto;align-content:center}
+.pcard > .tblock{flex:0 0 auto}
+.pcard:has(> .sqx) > .pthumbs{padding-right:48px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -3421,7 +3428,10 @@ function projectSpread(p){ // 펼친 프로젝트 오른쪽에 공유된 작업�
   en.querySelector('b').textContent = `‘${p.name || '프로젝트'}’ 열기`; en.onclick = () => go('pj-' + p.id); out.push(en);
   const br = document.createElement('div'); br.className = 'gbreak'; out.push(br); return out;
 }
-const spreadRow = (head, items) => { const r = document.createElement('div'); r.className = 'xrow'; r.appendChild(head); for (const e of items) if (!e.classList.contains('gbreak')) r.appendChild(e); return r; }; // 펼치면 한 줄로: 좁아지면 카드가 비율대로 줄고, 더 좁으면 옆으로 넘김
+const spreadRow = (head, items) => { const r = document.createElement('div'); r.className = 'xrow'; r.appendChild(head); for (const e of items) if (!e.classList.contains('gbreak')) r.appendChild(e); fitXrow(r); return r; };
+// 펼친 줄의 카드 폭 = 목록 한 칸 폭 (펼쳐도 카드 크기·높이가 그대로)
+function fitXrow(r){ requestAnimationFrame(() => { const g = r.parentElement; if (!g) return; const w = parseFloat(getComputedStyle(g).gridTemplateColumns.split(' ')[0]); if (w > 0) r.style.setProperty('--colw', w + 'px'); }); }
+addEventListener('resize', () => document.querySelectorAll('.xrow').forEach(fitXrow)); // 펼치면 한 줄로: 좁아지면 카드가 비율대로 줄고, 더 좁으면 옆으로 넘김
 const withSpread = (tl, el, p) => { if (pxOpen.has(p.id) && selMode !== 'team' && isMember(p) && teamIdx.some(t => inPj(t, p.id))) tl.appendChild(spreadRow(el, projectSpread(p))); else tl.appendChild(el); };
 function folderSpread(f){ // 펼친 폴더 오른쪽에 프로젝트 카드 + 크게 '폴더 열기', 다음 항목은 줄바꿈
   const out = [], ps = f.pids.map(projOf).filter(p => p && isMember(p));
