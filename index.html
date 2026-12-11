@@ -1077,6 +1077,7 @@ html,body{overflow:hidden}
 .tour .card2 .tn{display:flex;align-items:center;gap:6px}
 .tour .card2 .tn .c{flex:1;font-size:12px;color:var(--mute)}
 .tour .card2 .tn button{height:34px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--sheet);font-size:13.5px}
+.tour .card2 .tn button.sk{border:0;background:transparent;color:var(--mute)}
 .tour .card2 .tn button.p{background:var(--sel);border-color:var(--sel);color:var(--sel-ink);font-weight:600}
 @media (prefers-reduced-motion:reduce){.tour .ring{transition:none}}
 /* ================= 4차 다듬기 ================= */
@@ -1745,6 +1746,32 @@ button:not(:disabled):active{transform:scale(.97)}
 #teamList .pnewstack > .pcard.newp.newf{box-shadow:inset 4px 0 0 var(--sage)}
 #teamList .pnewstack > .pcard.newp:hover{background:#fffdf7;border-color:var(--ink)}
 @media (max-width:560px){#teamList .pnewstack{grid-template-columns:1fr}}
+
+/* 내 작업 폴더 (아래로 접고 펴기) */
+.mfhead{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
+.mfhead .mft{display:flex;align-items:center;gap:8px;border:0;background:none;padding:6px 4px;font-size:15px;color:var(--ink);margin-right:auto;min-height:36px}
+.mfhead .mft svg{transition:transform .18s ease;transform:rotate(-90deg)}
+.mfhead.open .mft svg{transform:none}
+.mfhead .mft .n{font-size:12.5px;color:var(--mute);font-weight:500}
+.mfhead .mfa{border:0;background:none;color:var(--mute);font-size:13px;padding:6px 8px;min-height:36px;border-radius:6px}
+.mfhead .mfa:hover{color:var(--ink);background:rgba(0,0,0,.04)}
+.mfempty{grid-column:1/-1;font-size:13px;color:var(--mute);padding:2px 4px 8px}
+/* 프로젝트 폴더: 옆으로 펼쳐 내용물 보기 */
+.gbreak{grid-column:1/-1;height:0}
+.pcard.pfold{position:relative}
+.pcard.pfold .pfx{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--mute);border:1px solid var(--line);background:#fffdf7}
+.pcard.pfold .pfx svg{transition:transform .18s ease}
+.pcard.pfold.xopen{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--sage)}
+.pcard.pfold.xopen .pfx{color:var(--ink);border-color:var(--ink)}
+.pcard.pfold.xopen .pfx svg{transform:rotate(180deg)}
+.pcard.pfold .tx{padding-right:40px}
+.pcard.infold{box-shadow:inset 0 3px 0 var(--sage)}
+.pcard.pfenter{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1.5px solid var(--ink);background:var(--sheet);text-align:left;min-height:96px}
+.pcard.pfenter .tx{display:flex;flex-direction:column;gap:4px}
+.pcard.pfenter .tx b{font-size:16px}
+.pcard.pfenter .tx span{font-size:12.5px;color:var(--mute)}
+.pcard.pfenter .ar{font-size:26px;line-height:1}
+.pcard.pfenter:hover{background:#fffdf7}
 </style>
 <script type="importmap">
 {"imports":{
@@ -2783,6 +2810,7 @@ function normalize(d){
   o.cards = (Array.isArray(d.cards) ? d.cards : []).slice(0, 200).map(c => ({ id: sid(c.id), ref: sid(c.ref, false).slice(0, 60), sheet: sid(c.sheet, false), x: r2(Number(c.x) || 0), z: r2(Number(c.z) || 0), w: Math.max(1, Math.min(200, Number(c.w) || 8)), target: sid(c.target, false) })).filter(c => c.ref);
   o.folder = String(d.folder || '').slice(0, 40);
   o.kind = d.kind === 'sketch' ? 'sketch' : 'study';
+  if (d.sample) o.sample = 1; if (d.tourDone) o.tourDone = 1; // 예시 모형: 처음 열면 튜토리얼
   o.madeIn = d.madeIn === 'project' ? 'project' : ''; // 프로젝트 안에서 만든 작업물 (내 작업 목록에는 안 보임)
   o.project = String(d.project || '').slice(0, 40);
   o.projects = Array.isArray(d.projects) ? d.projects.map(x => String(x).slice(0, 40)).filter(Boolean).slice(0, 10) : [];
@@ -2969,8 +2997,7 @@ const BUILTIN_EX = { pid: 'sample-library', name: '예시 · 동네 작은 도�
     { id: 'ex09', label: '다목적실', cat: 'public', x: 6, z: 6, w: 12, d: 9, lv: 2, fl: 1 },
     { id: 'ex10', label: '옥상정원', cat: 'outdoor', x: 18, z: 6, w: 6, d: 9, lv: 2, fl: 1 }
   ] };
-const withBuiltinEx = arr => arr.some(e => e.pid === BUILTIN_EX.pid) ? arr : [...arr, BUILTIN_EX];
-let drafts = [], teamIdx = [], examples = [BUILTIN_EX], homeTab = 'mine', draftsLoaded = false, teamLoaded = false, exLoaded = false;
+let drafts = [], teamIdx = [], examples = [], homeTab = 'mine', draftsLoaded = false, teamLoaded = false, exLoaded = false;
 let trashDrafts = [], trashProjects = [], selMode = null, selIds = new Set(), rowOpen = {}, pinsBy = {};
 let searchQ = '', pins = {}, teamFilter = 'all';
 const pinKey = () => curProj || '_root';
@@ -3027,6 +3054,7 @@ function startHome(){
     drafts = all.filter(d => !d.trashedAt); trashDrafts = all.filter(d => d.trashedAt);
     draftsLoaded = true; clearTimeout(tm); renderHome(); route(); aiBackfillSoon();
   }, () => { $('#mineList').innerHTML = '<div class="empty">내 작업을 불러오지 못했어요. 페이지를 다시 열어 주세요.</div>'; });
+  try { store.watchDoc(mfPath(), d => { mfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.ids)) : []; renderHome(); }, () => {}); } catch (e) {}
   if (!localMode) {
     store.watchColl('pub', arr => {
       teamIdx = [];
@@ -3046,7 +3074,7 @@ function startHome(){
     store.watchDoc(pfPath(), d => { pfolders = d && Array.isArray(d.list) ? d.list.filter(f => f && f.id && Array.isArray(f.pids)) : []; renderHome(); }, () => {});
     startPresence();
     if (PIN_NEW()) watchMyPins(); else store.watchDoc('meta/pins', d => { pins = d && d.f && typeof d.f === 'object' ? d.f : {}; renderHome(); }, () => {});
-    store.watchColl('examples', arr => { examples = withBuiltinEx(arr.map(e => ({ pid: e.id, ...e }))); exLoaded = true; renderHome(); route(); }, () => { exLoaded = true; });
+    store.watchColl('examples', arr => { examples = arr.map(e => ({ pid: e.id, ...e })); exLoaded = true; renderHome(); route(); }, () => { exLoaded = true; });
   } else { teamLoaded = exLoaded = projLoaded = true; }
 }
 function ago(t){
@@ -3226,6 +3254,46 @@ function startPresence(){
   setInterval(() => { if (homeTab === 'team' && !$('#home').hidden) renderHome(); }, 40000); // 접속이 끊긴 조원은 저절로 꺼지게
 }
 // 프로젝트 폴더 (나만 보는 정리용)
+/* ---------- 내 작업 폴더: 이름 옆 ▾로 아래로 접고 펴기 (접은 상태도 계정에 저장) ---------- */
+let mfolders = [];
+const mfPath = () => `data/users/${me}/_/mfolders`;
+async function saveMf(list){ mfolders = list; renderHome(); try { await store.save(mfPath(), { list }); } catch (e) { toast(saveErrMsg(e)); } }
+const mfClean = (list, ids) => list.map(f => ({ ...f, ids: f.ids.filter(id => !ids.includes(id)) }));
+async function newMineFolder(ids){
+  const name = await promptBox('새 폴더', '', '만들기'); if (name === null) return;
+  const nm = (name || '새 폴더').slice(0, 24), sel = ids || [];
+  await saveMf([...mfClean(mfolders, sel), { id: 'm' + uid(), name: nm, ids: sel, open: 1 }]);
+  if (sel.length) { selMode = null; selIds.clear(); renderHome(); }
+  toast(`‘${nm}’ 폴더를 만들었어요` + (sel.length ? ` · 작업 ${sel.length}개를 넣었어요` : ''));
+}
+async function moveToMineFolder(ids){
+  const opts = [...mfolders.map(f => ({ id: f.id, label: f.name })), { id: '_new', label: '+ 새 폴더 만들어 넣기' }, ...(mfolders.some(f => f.ids.some(i => ids.includes(i))) ? [{ id: '_out', label: '폴더에서 빼기 (맨 위로)' }] : [])];
+  const k = await pickBox('폴더로 옮기기', `작업 ${ids.length}개`, opts, null); if (!k) return;
+  if (k === '_new') { newMineFolder(ids); return; }
+  const next = mfClean(mfolders, ids); if (k !== '_out') { const f = next.find(x => x.id === k); if (f) { f.ids = [...ids, ...f.ids]; f.open = 1; } }
+  selMode = null; selIds.clear(); await saveMf(next); toast(k === '_out' ? '폴더에서 뺐어요' : '폴더로 옮겼어요');
+}
+function mineFolderHead(f, n){
+  const h = document.createElement('div'); h.className = 'mfhead' + (f.open ? ' open' : '');
+  const t = document.createElement('button'); t.className = 'mft'; t.setAttribute('aria-expanded', f.open ? 'true' : 'false');
+  t.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b><span class="n"></span>';
+  t.querySelector('b').textContent = f.name || '폴더'; t.querySelector('.n').textContent = n;
+  t.onclick = () => saveMf(mfolders.map(x => x.id === f.id ? { ...x, open: x.open ? 0 : 1 } : x));
+  h.appendChild(t);
+  if (f.sample && !readOnly) { const a = document.createElement('button'); a.className = 'mfa'; a.textContent = '↻ 새 예시로 배우기'; a.title = '예시 모형을 새로 만들고 튜토리얼을 처음부터 봐요'; a.onclick = () => createSample(true); h.appendChild(a); }
+  if (!readOnly) {
+    const m = document.createElement('button'); m.className = 'mfa'; m.textContent = '⋯'; m.setAttribute('aria-label', '폴더 메뉴');
+    m.onclick = async () => {
+      const i = mfolders.findIndex(x => x.id === f.id);
+      const k = await pickBox(f.name || '폴더', '', [{ id: 'ren', label: '이름 바꾸기' }, ...(i > 0 ? [{ id: 'up', label: '위로 올리기' }] : []), ...(i < mfolders.length - 1 ? [{ id: 'down', label: '아래로 내리기' }] : []), { id: 'del', label: '폴더 풀기 (안의 작업은 맨 위로)' }], null);
+      if (k === 'ren') { const nm = await promptBox('폴더 이름', f.name, '바꾸기'); if (nm) saveMf(mfolders.map(x => x.id === f.id ? { ...x, name: nm.slice(0, 24) } : x)); }
+      if (k === 'up' || k === 'down') { const l = mfolders.slice(), j = k === 'up' ? i - 1 : i + 1; [l[i], l[j]] = [l[j], l[i]]; saveMf(l); }
+      if (k === 'del') saveMf(mfolders.filter(x => x.id !== f.id));
+    };
+    h.appendChild(m);
+  }
+  return h;
+}
 let pfolders = [], pfOpen = null;
 const pfPath = () => `data/users/${me}/_/pfolders`;
 async function savePf(list){ try { await store.save(pfPath(), { list }); } catch (e) { toast(saveErrMsg(e)); } }
@@ -3241,7 +3309,19 @@ function folderCard(f){
   const c = document.createElement('button'); c.className = 'pcard pfold';
   c.innerHTML = `<span class="fold big" aria-hidden="true"></span><span class="tx"><b></b><span></span></span>`;
   c.querySelector('b').textContent = f.name || '폴더'; c.querySelector('.tx span').textContent = ps.length ? `프로젝트 ${ps.length}개 · ${ps.slice(0, 3).map(p => p.name).join(', ')}${ps.length > 3 ? ' …' : ''}` : '비어 있어요';
-  c.onclick = () => { pfOpen = f.id; renderHome(); }; return c;
+  const x = document.createElement('span'); x.className = 'pfx' + (f.x ? ' on' : ''); x.setAttribute('role', 'button'); x.setAttribute('aria-label', f.x ? '접기' : '옆으로 펼쳐 보기'); x.innerHTML = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if (ps.length && selMode !== 'team') c.appendChild(x); c.classList.toggle('xopen', !!f.x && selMode !== 'team');
+  c.onclick = e => {
+    if (e.target.closest('.pfx')) { const next = pfolders.map(y => y.id === f.id ? { ...y, x: y.x ? 0 : 1 } : y); pfolders = next; renderHome(); savePf(next); return; } // ▸: 폴더 밖에서 내용물만 옆으로 펼쳐 보기
+    pfOpen = f.id; renderHome();
+  }; return c;
+}
+function folderSpread(f){ // 펼친 폴더 오른쪽에 프로젝트 카드 + 크게 '폴더 열기', 다음 항목은 줄바꿈
+  const out = [], ps = f.pids.map(projOf).filter(p => p && isMember(p));
+  for (const p of ps) { const c = projectCard(p); c.classList.add('infold'); out.push(c); }
+  const en = document.createElement('button'); en.className = 'pcard pfenter'; en.innerHTML = '<span class="tx"><b></b><span>안에서 고르기·정리하기</span></span><span class="ar" aria-hidden="true">→</span>';
+  en.querySelector('b').textContent = `‘${f.name || '폴더'}’ 열기`; en.onclick = () => { pfOpen = f.id; renderHome(); }; out.push(en);
+  const br = document.createElement('div'); br.className = 'gbreak'; out.push(br); return out;
 }
 function openFolderModal(fid){
   const mine = projects.filter(isMember), f = fid ? pfolders.find(x => x.id === fid) : null;
@@ -3314,8 +3394,14 @@ function renderHome(){
     if (!readOnly && !q && selMode !== 'mine') ml.appendChild(createCard(''));
     if (!list.length && (q || readOnly)) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = q ? `‘${q}’에 맞는 내 작업이 없어요.` : '아직 작업이 없어요.'; ml.appendChild(d); }
     else if (!list.length && !q) ml.appendChild(emptyArt('첫 매스를 쌓아 볼까요?', '‘새 스터디’를 누르고 대지를 정한 다음, 상자를 그려 올려 보세요. 만든 작업은 여기 모여요.'));
-    for (const p of list) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true));
-    if (!list.length && !q) { const exm = exampleItems().find(t => t.pid === BUILTIN_EX.pid); if (exm) { const d = document.createElement('div'); d.className = 'gsec'; d.textContent = '예시로 먼저 둘러보기'; ml.appendChild(d); ml.appendChild(exCard(exm)); } } // 처음엔 빈 화면 대신 완성된 예시 하나
+    const byId = new Map(list.map(p => [p.id, p])), inF = new Set();
+    if (!q) for (const f of mfolders) for (const id of f.ids) if (byId.has(id)) inF.add(id);
+    for (const p of list) if (!inF.has(p.id)) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true));
+    if (!q) for (const f of mfolders) {
+      const ps = f.ids.map(id => byId.get(id)).filter(Boolean);
+      ml.appendChild(mineFolderHead(f, ps.length));
+      if (f.open || selMode === 'mine') { for (const p of ps) ml.appendChild(selWrap(draftCard(p, false), 'mine', p.id, true)); if (!ps.length) { const d = document.createElement('div'); d.className = 'mfempty'; d.textContent = f.sample ? '예시가 없어요. ‘↻ 새 예시로 배우기’로 언제든 새로 만들 수 있어요.' : '비어 있어요. ‘선택’으로 작업을 고른 뒤 ‘폴더로’를 눌러 넣어요.'; ml.appendChild(d); } }
+    }
   }
   // 프로젝트
   const tl = $('#teamList'); tl.textContent = '';
@@ -3333,14 +3419,14 @@ function renderHome(){
       const un = document.createElement('button'); un.className = 'btn sm'; un.textContent = '폴더 풀기'; un.onclick = async () => { if (!await confirmBox('폴더 풀기', `‘${pf.name}’ 폴더를 없애요. 안의 프로젝트는 그대로 남아요.`, '풀기', false)) return; const next = pfolders.filter(f => f !== pf); pfolders = next; pfOpen = null; renderHome(); savePf(next); };
       hd.append(back, nm, ed, un); tl.appendChild(hd);
       const ps = pf.pids.map(projOf).filter(p => p && isMember(p));
-      for (const p of ps) tl.appendChild(projectCard(p));
+      for (const p of ps) tl.appendChild(selWrap(projectCard(p), 'team', p.id, p.by === me)); // 고르기는 폴더 안에서
       if (!ps.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = '폴더가 비어 있어요. ‘폴더 고치기’로 프로젝트를 넣어요.'; tl.appendChild(d); }
       return;
     }
     const inFolder = new Set(pfolders.flatMap(f => f.pids));
     const mine = projects.filter(isMember).filter(p => q || !inFolder.has(p.id)).filter(p => matches(hay([p.name, ...[p.by, ...p.members].map(who)])));
     if (!readOnly && !q && selMode !== 'team') tl.appendChild(newProjectStack());
-    if (!q) for (const f of pfolders) tl.appendChild(folderCard(f));
+    if (!q) for (const f of pfolders) { const fc = folderCard(f); if (f.x && selMode !== 'team' && fc.classList.contains('xopen')) { const b0 = document.createElement('div'); b0.className = 'gbreak'; tl.appendChild(b0); tl.appendChild(fc); for (const e of folderSpread(f)) tl.appendChild(e); } else tl.appendChild(fc); }
     for (const p of mine) tl.appendChild(selWrap(projectCard(p), 'team', p.id, p.by === me));
     if (!mine.length && !q && !pfolders.length) tl.appendChild(emptyArt('조원과 함께 쌓아요', '‘새 프로젝트’를 만들고 초대코드를 보내면, 공유한 작업물을 서로 보고 피드백할 수 있어요.'));
     const ex = exampleItems();
@@ -3413,19 +3499,19 @@ function selWrap(el, scope, id, can){
   let ds = null, skipClick = false;
   const cardAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.selmode[data-sel-id]') : null; };
   const apply = () => {
-    const i = ds.cards.indexOf(ds.cur); if (i < 0) return;
+    const i = ds.cards.indexOf(ds.cur); if (i < 0) return; const S = ds.set;
     const a = Math.min(ds.i0, i), b = Math.max(ds.i0, i);
     ds.cards.forEach((c, k) => {
       if (!c.dataset.selCan) return;
       const id = c.dataset.selId, on = k >= a && k <= b ? ds.add : ds.orig.has(id);
-      on ? selIds.add(id) : selIds.delete(id); c.classList.toggle('picked', on);
+      on ? S.add(id) : S.delete(id); c.classList.toggle('picked', on);
     });
-    try { renderSelBar(); } catch (e) {}
+    try { ds.ui(); } catch (e) {}
   };
   const track = () => { const c = cardAt(ds.x, ds.y); if (c && ds.cards.includes(c) && c !== ds.cur) { ds.cur = c; apply(); } };
   const tick = () => { // 화면 위·아래 끝에 손가락이 있으면 그쪽으로 스크롤, 오래 머물수록 빨라짐
     if (!ds || !ds.on) return;
-    const sc = $('#home'), r = sc.getBoundingClientRect(), Z = 90, now = performance.now();
+    const sc = ds.sc, r = sc.getBoundingClientRect(), Z = 90, now = performance.now();
     const dn = r.bottom - ds.y, up = ds.y - r.top;
     let dir = 0, depth = 0;
     if (dn < Z && sc.scrollTop < sc.scrollHeight - sc.clientHeight - 1) { dir = 1; depth = 1 - Math.max(0, dn) / Z; }
@@ -3438,10 +3524,15 @@ function selWrap(el, scope, id, can){
     ds.raf = requestAnimationFrame(tick);
   };
   addEventListener('pointerdown', e => {
-    if (!selMode || e.button > 0 || !e.isPrimary) return;
+    if (e.button > 0 || !e.isPrimary) return;
     const c = cardAt(e.clientX, e.clientY); if (!c || !c.dataset.selCan) return;
+    const inRef = !!c.closest('#refView'); // 레퍼런스 사진도 같은 방식 (iOS 사진 앱처럼)
+    if (inRef ? !refSel : !selMode) return;
+    const set = inRef ? refSel : selIds, ui = inRef ? refSelUI : renderSelBar, done = inRef ? renderRefs : renderHome;
+    let sc = c.parentElement; while (sc && sc !== document.body) { const o = getComputedStyle(sc).overflowY; if ((o === 'auto' || o === 'scroll') && sc.scrollHeight > sc.clientHeight + 1) break; sc = sc.parentElement; }
+    if (!sc || sc === document.body) sc = inRef ? (document.scrollingElement || document.documentElement) : $('#home');
     const box = c.parentElement, cards = [...box.querySelectorAll(':scope > .selmode[data-sel-id]')];
-    ds = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId, c, cards, i0: cards.indexOf(c), cur: c, on: false, add: !selIds.has(c.dataset.selId), orig: new Set(selIds), edgeT: 0 };
+    ds = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId, c, cards, i0: cards.indexOf(c), cur: c, on: false, add: !set.has(c.dataset.selId), orig: new Set(set), edgeT: 0, set, ui, done, sc };
   }, true);
   addEventListener('pointermove', e => {
     if (!ds || e.pointerId !== ds.id) return;
@@ -3456,8 +3547,8 @@ function selWrap(el, scope, id, can){
   }, true);
   const end = e => {
     if (!ds || (e && e.pointerId !== ds.id)) return;
-    const was = ds.on; cancelAnimationFrame(ds.raf); ds = null;
-    if (was) { skipClick = true; setTimeout(() => { skipClick = false; }, 350); renderHome(); }
+    const was = ds.on, done = ds.done; cancelAnimationFrame(ds.raf); ds = null;
+    if (was) { skipClick = true; setTimeout(() => { skipClick = false; }, 350); done(); }
   };
   addEventListener('pointerup', end, true);
   addEventListener('pointercancel', e => { if (ds && !ds.on) ds = null; else end(e); }, true);
@@ -3470,9 +3561,10 @@ function renderSelBar(){
   if (!scope || readOnly || localMode && scope === 'team') return;
   const pool = scope === 'mine' ? drafts.filter(p => p.madeIn !== 'project') : projects.filter(p => p.by === me);
   const btn = (t, fn, cls) => { const b = document.createElement('button'); b.className = 'btn sm' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; bar.appendChild(b); };
-  if (selMode !== scope) { if (pool.length) btn('선택', () => { selMode = scope; selIds.clear(); renderHome(); }); return; }
+  if (selMode !== scope) { if (scope === 'mine' && store) btn('+ 폴더', () => newMineFolder()); if (pool.length) btn('선택', () => { selMode = scope; selIds.clear(); renderHome(); }); return; }
   const n = selIds.size, lab = document.createElement('span'); lab.className = 'seln'; lab.textContent = n ? `${n}개 고름` : '눌러서 고르세요'; bar.appendChild(lab);
   btn(n === pool.length ? '모두 풀기' : '모두 고르기', () => { if (selIds.size === pool.length) selIds.clear(); else pool.forEach(p => selIds.add(p.id)); renderHome(); });
+  if (n && scope === 'mine') btn('폴더로', () => moveToMineFolder([...selIds]));
   if (n) btn('휴지통으로', async () => {
     const ids = [...selIds];
     if (scope === 'mine') { selMode = null; selIds.clear(); renderHome(); await trashDrafts_(drafts.filter(p => ids.includes(p.id))); return; }
@@ -3620,6 +3712,25 @@ $('#newBtn').onclick = async () => {
   const k = await pickBox('새 작업물', '무엇으로 시작할까요?', [{ id: 'study', label: '스터디 · 대지와 격자 위에서 비율로 쌓기' }, { id: 'sketch', label: '스케치 · 대지 없이 넓은 스케치북에서 자유롭게' }], null);
   if (k) createWork(k, homeTab === 'team' && curProj && isMember(projOf(curProj)) ? curProj : '');
 };
+// 예시 모형: 계정마다 고칠 수 있는 사본 하나 (처음 로그인할 때 자동으로) · 지워도 '+ 새 작업물 → 예시 모형'으로 언제든 다시 · 새로 만들 때마다 열면 튜토리얼
+async function createSample(open){
+  if (readOnly || !store) return;
+  const id = uid(), { pid, publishedAt, ...src } = JSON.parse(JSON.stringify(BUILTIN_EX));
+  const p = normalize({ ...src, kind: 'study', project: '', madeIn: '', sample: 1, updatedAt: Date.now() });
+  try {
+    await store.save(draftPath(id), p);
+    const sf = mfolders.find(f => f.sample);
+    await saveMf(sf ? mfolders.map(f => f === sf ? { ...f, ids: [id, ...f.ids], open: 1 } : f) : [{ id: 'msample', name: '예시', sample: 1, ids: [id], open: 1 }, ...mfolders]);
+    if (open) go('d-' + id);
+  }
+  catch (e) { if (open) toast(saveErrMsg(e)); }
+}
+let sampleTourFor = null;
+function maybeSampleTour(){
+  if (!P || edKind !== 'draft' || !P.sample || P.tourDone || edRO() || sampleTourFor === curPid || $('#editView').hidden) return;
+  sampleTourFor = curPid; const pid0 = curPid;
+  startTour('sample', () => { if (P && curPid === pid0 && !P.tourDone) { P.tourDone = 1; scheduleSave(); } }); // 끝까지 보든 건너뛰든 본 것으로
+}
 async function createWork(kind, project){
   if (readOnly) return;
   const id = uid(), now = Date.now(), n = drafts.filter(d => d.kind === kind).length + 1;
@@ -4274,6 +4385,7 @@ function closeEditor(){
 }
 function onRemote(data){
   clearTimeout(edTimer);
+  setTimeout(maybeSampleTour, 900);
   if (!data) {
     if (!P) {
       $('#edLoading').textContent = edKind === 'draft' ? '이 스터디를 찾을 수 없어요. 삭제되었거나, 다른 사람의 작업 링크일 수 있어요.' : '이 작업물을 볼 수 없어요. 내려졌거나, 참여하지 않은 프로젝트의 작업물이에요.';
@@ -4945,7 +5057,7 @@ $('#pngBtn').onclick = () => {
 const TOURS = {
   home: [
     [null, '매스 스터디 둘러보기', '비율로 먼저 쌓아 보고, 3D로 다듬고, 조원과 돌려 보는 작업대예요. 다음을 눌러 하나씩 볼게요.'],
-    ['.newcard', '새로 시작하기', '스케치는 대지 없이 자유롭게, 스터디는 대지와 격자 위에서 칸 단위 비율로 쌓아요.'],
+    ['.newcard', '새로 시작하기', '처음이라면 내 작업 ‘예시’ 폴더의 동네 작은 도서관을 열어 보세요. 튜토리얼이 같이 떠요. 스케치는 대지 없이 자유롭게, 스터디는 대지와 격자 위에서 칸 단위 비율로 쌓아요.'],
     ['#mineList .card:not(.newcard)', '작업물 카드', '위는 실제 화면 미리보기, 아래 표제란에 종류·수정 시각·공개 상태가 있어요. 아이콘으로 복제·삭제해요. 내 작업은 나만 봐요.'],
     ['#htabs [data-tab=team]', '프로젝트', '과제마다 프로젝트를 만들고 조원이 참여해요. 작업 화면에서 ‘프로젝트에 저장’한 것만 공유돼요.'],
     ['#htabs [data-tab=refs]', '레퍼런스', '사진을 폴더별로 모아 두고, 작업 화면 옆에 띄워 공간에 연결할 수 있어요.'],
@@ -4960,11 +5072,23 @@ const TOURS = {
     [null, '키보드 단축키 (스케치업과 같은 키도 돼요)', 'Space(톡)·V·M 선택 · R 사각형 · C·O 원형 · A 반원 · L·P 다각형 · D 점선 꺾기 · W 동선 · T 보조선 자 · Shift+T 텍스트 · S 늘이기(변·동선 끝 끌기)\n고른 도형: Q 돌리기 · E·Delete 지우기 · G 그룹 · Enter 이름·설명\nCtrl(⌘)+Z 되돌리기 · Ctrl(⌘)+Y 또는 Ctrl+Shift+Z 다시 실행 · Ctrl(⌘)+C 복사 · Ctrl(⌘)+V 붙여넣기(다른 층 대지를 보고 있으면 그 층에) · Ctrl(⌘)+X 잘라내기 · Ctrl(⌘)+D 복제\nZ 이 대지에 맞추기 · Shift+Z 전체 보기 · H 또는 Space 누른 채 끌기 화면 이동 · Esc 선택 풀기\n방향키 한 칸 이동 · PageUp/PageDown 한 층 올리고 내리기'],
     ['#menuBtn', '메뉴', '대지 크기·경계선과 높낮이, 플랜 저장, 댓글, 내보내기(PNG)가 여기 있어요.']
   ],
+  sample: [
+    [null, '예시 모형으로 배워 봐요', '‘동네 작은 도서관’이에요. 내 작업이라 마음대로 고쳐도 돼요.\n망가져도 괜찮아요. 내 작업 ‘예시’ 폴더의 ‘↻ 새 예시로 배우기’나 메인의 ? 버튼으로 언제든 새로 만들 수 있고, 새로 만들면 이 튜토리얼도 다시 떠요.\n안내는 화면을 가리지 않아서, 읽으면서 바로 따라 해 볼 수 있어요.'],
+    ['#uiModeSeg', '스터디 ↔ 3D', '스터디는 격자 위에서 칸 단위 비율로 쌓는 평면 작업, 3D는 높이까지 보며 다듬는 작업이에요. 같은 작업이라 어느 쪽에서 고쳐도 함께 바뀌어요.\n지금 ‘3D’를 눌러 보세요.'],
+    ['~#cv', '화면 돌려 보기', '3D로 바꿨어요. 한 손가락으로 끌면 돌아가고, 두 손가락으로 벌리면 확대, 두 손가락으로 끌면 화면이 옮겨져요.\n노트북: 왼쪽 끌기 돌리기 · 오른쪽 끌기 이동 · 휠 확대 · F 전체 보기', () => { if (uiMode === 'study') { const b = [...document.querySelectorAll('#uiModeSeg button')].find(x => x.textContent.trim() === '3D'); if (b) b.click(); } }],
+    ['~#cv', '상자 고르기', '상자를 톡 눌러 골라 보세요. 고른 상자에 손잡이가 떠요.\n가운데를 잡으면 바닥 위에서 자유롭게, 빨강·초록 화살표를 잡으면 그 방향으로만 움직이고, 파랑 화살표는 층을 옮겨요.'],
+    ['~#gz3', '이동 · 회전 · 크기', '고르면 화면 아래에 모드 버튼이 떠요.\n회전: 링을 잡고 돌리면 45°씩 · 크기: 손잡이로 앞뒤·양옆을 늘이고 위쪽 손잡이로 높이를 바꿔요.\n노트북은 M 이동 · Q 회전 · S 크기. 상자를 고르지 않았다면 먼저 하나 골라 보세요.'],
+    ['~#floorBar', '층 보기', '왼쪽 층 목록의 눈 아이콘으로 층을 끄고 켜요. 위층을 끄면 아래층 배치가 보여요.'],
+    ['~#r2Btn', '땅 보이기 · 지하', '이 예시에는 지하 주차장이 있어요. ‘보기 설정 → 땅 보이기’를 끄면 땅에 가려진 지하층이 그대로 보여요. 지하가 있을 때만 화면을 땅 아래로 돌려 볼 수도 있어요.'],
+    ['~#stats', '면적 · 용적률', '건축면적, 건폐율, 연면적, 용적률이 한도와 함께 바로 계산돼요. 지하 면적은 따로 보이고 용적률에서는 빠져요.'],
+    ['~#saveBtn', '조원과 나누기', '프로젝트에 저장해야 조원에게 보여요. 저장 전에는 나만 봐요.'],
+    [null, '이제 직접 쌓아 봐요', '‘+ 새 작업물 → 스터디’로 내 매스를 시작해요.\n다시 보고 싶으면 편집 화면의 ? 버튼, 처음부터 따라 하고 싶으면 예시 모형을 새로 만들면 돼요.']
+  ],
   exact: [
     ['#uiModeSeg', '3D 모드', '미터 단위로 다듬고 3D로 확인해요. 스터디 모드와 같은 작업이에요.'],
-    ['#floorBar', '층 레이어', '왼쪽 층 목록에서 눈 아이콘으로 층을 끄고 켜요. 층 이름을 누르면 그 층 상자가 전부 선택돼요. 지하층을 고르면 땅이 더 투명해져요.'],
+    ['#floorBar', '층 레이어', '왼쪽 층 목록에서 눈 아이콘으로 층을 끄고 켜요. 층 이름을 누르면 그 층 상자가 전부 선택돼요.'],
     ['#views2', '보기 방식', '‘글자’로 상자 위에 이름·설명 또는 크기(가로×세로·높이)를 보여 주고, ‘경계선 보기’를 켜면 상자가 반투명해져 겹친 경계가 잘 보여요.'],
-    ['#stats', '지하 보기', '지하층이 있으면 땅이 반투명해지고 파낸 자리와 지면선(GL, 벽돌색)이 보여요. 화면을 아래로 돌리면 땅 밑에서 올려다볼 수도 있어요. 지하 면적은 따로 보이고 용적률에서는 빠져요.'],
+    ['#stats', '지하 보기', '지하층은 ‘보기 설정 → 땅 보이기’를 끄면 그대로 보여요. 지하가 있을 때만 화면을 땅 아래로 돌려 올려다볼 수 있어요. 지하 면적은 따로 보이고 용적률에서는 빠져요.'],
     ['#views', '보기', '투시·아이소·평면·입면으로 바꿔요. 입면을 다시 누르면 남 → 동 → 북 → 서로 돌아요.'],
     ['#cam3', '화면 되찾기', '전체 보기(Shift+Z)는 매스가 모두 들어오게, 선택 보기는 고른 도형을 가운데로, 시점 초기화(Z)는 이 보기의 처음 화면으로 돌려요.'],
     ['#r2Btn', '보기 설정', '글자(이름·설명 / 크기)와 경계선 보기를 바꿔요.'],
@@ -4972,41 +5096,48 @@ const TOURS = {
     ['#r2mBtn', '메뉴', '레퍼런스·플랜·대지·댓글·내보내기가 여기 있어요.'],
     ['#sheet', '편집 창', '상자를 고르면 열려요. 이름·설명, 모양, 45° 회전이 있어요. 고른 도형을 두 번 누르거나 길게 누르면(또는 ‘수정 모드’를 켜고 누르면) 그 도형만 가까이 보이며 앞뒤·양옆·위아래 손잡이로 늘이고 줄여요. 바깥을 누르면 끝나요.'],
     [null, '여러 개 고르기', '도형을 누르면 그것 하나만 골라져요.\n하나를 고른 뒤 다른 도형을 두 번 누르거나 길게 누르면 같이 골라져요. 이미 고른 도형을 길게 누르면 빠져요.\nPC에서는 Shift를 누른 채 눌러도 돼요.'],
-    [null, '키보드 단축키 (스케치업과 같은 키도 돼요)', 'Space·V·M 선택 · R 사각형 추가 · C 원 추가 · O 투시로 돌리기 · Z 시점 초기화 · Shift+Z 전체 보기\n고른 도형: P·S 수정 모드(밀기·끌기) · Q 45° 돌리기 · E·Delete 지우기 · G 그룹 · PageUp/PageDown 한 층 위·아래\nCtrl(⌘)+Z 되돌리기 · Ctrl(⌘)+Y 다시 실행 · Ctrl(⌘)+C 복사 · Ctrl(⌘)+V 붙여넣기(다른 층 대지를 보고 있으면 그 층에) · Ctrl(⌘)+X 잘라내기 · Ctrl(⌘)+D 복제 · 방향키 이동 · Esc 수정 모드·선택 풀기']
+    [null, '키보드 단축키 (스케치업과 같은 키도 돼요)', 'Space·V·M 선택 · R 사각형 추가 · C 원 추가 · O 투시로 돌리기 · Z 시점 초기화 · Shift+Z 전체 보기\n고른 도형: M 이동 · Q 회전 · S 크기 모드 · P 수정 모드(가까이 보기) · 1 평면 · 2 입면 · 3 아이소 · F 전체 보기 · E·Delete 지우기 · G 그룹 · PageUp/PageDown 한 층 위·아래\nCtrl(⌘)+Z 되돌리기 · Ctrl(⌘)+Y 다시 실행 · Ctrl(⌘)+C 복사 · Ctrl(⌘)+V 붙여넣기(다른 층 대지를 보고 있으면 그 층에) · Ctrl(⌘)+X 잘라내기 · Ctrl(⌘)+D 복제 · 방향키 이동 · Esc 수정 모드·선택 풀기']
   ]
 };
 let tourEl = null;
-function startTour(key){
-  const steps = (TOURS[key] || []).filter(([q]) => !q || (() => { const el = document.querySelector(q); return el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'; })());
+function startTour(key, onEnd){
+  const steps = (TOURS[key] || []).filter(([q]) => !q || q[0] === '~' || (() => { const el = document.querySelector(q); return el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'; })());
   if (!steps.length) return;
   endTour();
-  tourEl = document.createElement('div'); tourEl.className = 'tour';
-  tourEl.innerHTML = '<div class="ring"></div><div class="card2" role="dialog" aria-live="polite"><b></b><p></p><div class="tn"><span class="c"></span><button class="pv">이전</button><button class="p nx">다음</button></div></div>';
+  tourEl = document.createElement('div'); tourEl.className = 'tour'; tourEl._end = onEnd;
+  tourEl.innerHTML = '<div class="ring"></div><div class="card2" role="dialog" aria-live="polite"><b></b><p></p><div class="tn"><span class="c"></span>' + (onEnd ? '<button class="sk">건너뛰기</button>' : '') + '<button class="pv">이전</button><button class="p nx">다음</button></div></div>';
   document.body.appendChild(tourEl);
   let i = 0;
   const show = () => {
-    const [q, t, d] = steps[i], ring = tourEl.querySelector('.ring'), card = tourEl.querySelector('.card2');
+    const [q, t, d, fx] = steps[i]; if (fx && !show.ran?.[i]) { (show.ran = show.ran || {})[i] = 1; try { fx(); } catch (e) {} }
+    const ring = tourEl.querySelector('.ring'), card = tourEl.querySelector('.card2');
     card.querySelector('b').textContent = t; card.querySelector('p').textContent = d;
     card.querySelector('.c').textContent = `${i + 1} / ${steps.length}`;
     card.querySelector('.pv').disabled = i === 0; card.querySelector('.nx').textContent = i === steps.length - 1 ? '끝' : '다음';
-    const el = q && document.querySelector(q);
-    if (el) {
+    const el = q && document.querySelector(q[0] === '~' ? q.slice(1) : q);
+    if (el && el.getClientRects().length) {
       const r = el.getBoundingClientRect(), pad = 6, vw = innerWidth, vh = innerHeight;
       ring.className = 'ring'; Object.assign(ring.style, { left: Math.max(4, r.left - pad) + 'px', top: Math.max(4, r.top - pad) + 'px', width: Math.min(vw - 8, r.width + pad * 2) + 'px', height: Math.min(vh - 8, r.height + pad * 2) + 'px' });
       const cw = card.offsetWidth, ch = card.offsetHeight, below = r.bottom + 14 + ch < vh;
       card.style.left = Math.max(12, Math.min(vw - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';
       card.style.top = (below ? Math.min(vh - ch - 12, r.bottom + 14) : Math.max(12, r.top - ch - 14)) + 'px';
-      if (r.height > vh * 0.6) card.style.top = Math.max(12, vh / 2 - ch / 2) + 'px';
-    } else { ring.className = 'ring none'; card.style.left = Math.max(12, innerWidth / 2 - card.offsetWidth / 2) + 'px'; card.style.top = Math.max(12, innerHeight / 2 - card.offsetHeight / 2) + 'px'; }
+      if (r.height > vh * 0.6) { card.style.left = '16px'; card.style.top = Math.max(12, vh - ch - 24) + 'px'; } // 화면 전체를 짚을 땐 왼쪽 아래로 비켜서 모형을 가리지 않게
+    } else { ring.className = 'ring none'; ring.removeAttribute('style'); card.style.left = Math.max(12, innerWidth / 2 - card.offsetWidth / 2) + 'px'; card.style.top = Math.max(12, innerHeight / 2 - card.offsetHeight / 2) + 'px'; }
   };
   tourEl.querySelector('.pv').onclick = () => { if (i > 0) { i--; show(); } };
+  const sk = tourEl.querySelector('.sk'); if (sk) sk.onclick = () => endTour();
+  tourEl._show = show; // 화면이 바뀌면(도형을 고르면 등) 다시 짚기
   tourEl.querySelector('.nx').onclick = () => { if (i < steps.length - 1) { i++; show(); } else endTour(); };
   tourEl.addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); });
   show(); tourEl.querySelector('.nx').focus();
 }
-function endTour(){ if (tourEl) { tourEl.remove(); tourEl = null; } }
+function endTour(){ if (tourEl) { const f = tourEl._end; tourEl.remove(); tourEl = null; if (f) try { f(); } catch (e) {} } }
+addEventListener('pointerup', () => { if (tourEl && tourEl._show) setTimeout(() => { try { tourEl && tourEl._show(); } catch (e) {} }, 250); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && tourEl) endTour(); });
-$('#helpBtnH').onclick = () => startTour('home');
+$('#helpBtnH').onclick = async () => { // 메인 ?: 메인 둘러보기 · 예시 모형으로 배우기
+  const k = await pickBox('도움말', '', [{ id: 'home', label: '메인 화면 둘러보기' }, ...(readOnly ? [] : [{ id: 'sample', label: '예시 모형으로 배우기 · 새 예시를 만들고 튜토리얼 시작' }])], null);
+  if (k === 'home') startTour('home'); else if (k === 'sample') { if (homeTab !== 'mine') go('mine'); createSample(true); }
+};
 $('#setModal').addEventListener('click', e => { if (e.target === e.currentTarget) $('#setCancel').click(); }); // 바깥 어두운 곳을 누르면 닫힘
 $('#helpBtnE').onclick = () => startTour(uiMode === 'study' ? 'study' : 'exact');
 
@@ -8548,7 +8679,7 @@ function renderRefs(){
     cap.innerHTML = (nu ? `<span class="use">${nu}곳에 씀</span> · ` : '') + esc((r.name || '사진') + ' · ' + who(r.by));
     c.append(img, cap);
     c.onclick = () => { lbList = list.map(x => x.id); lbIdx = i; $('#lightbox').hidden = false; renderLightbox(); };
-    if (refSel) { const can = r.by === me && !r.trashed; c.classList.add('selmode'); c.classList.toggle('picked', refSel.has(r.id)); c.classList.toggle('nosel', !can); c.onclick = () => { if (!can) { toast('내가 올린 사진만 고를 수 있어요'); return; } refSel.has(r.id) ? refSel.delete(r.id) : refSel.add(r.id); renderRefs(); }; }
+    if (refSel) { const can = r.by === me && !r.trashed; c.dataset.selId = r.id; if (can) c.dataset.selCan = '1'; c.classList.add('selmode'); c.classList.toggle('picked', refSel.has(r.id)); c.classList.toggle('nosel', !can); c.onclick = () => { if (!can) { toast('내가 올린 사진만 고를 수 있어요'); return; } refSel.has(r.id) ? refSel.delete(r.id) : refSel.add(r.id); renderRefs(); }; }
     grid.appendChild(c);
   });
 }
@@ -9943,22 +10074,24 @@ function addHandleGhosts3(){
 }
 
 /* ---------- 조작 방식: 계정에 저장해서 다른 기기에서도 처음 한 번만 묻기 ---------- */
-var prefsReady = false;
+var prefsReady = false, exSeeded = false;
 const prefsPath = () => `data/users/${me}/_prefs/ui`;
 async function loadPrefs(){
-  if (!store || localMode || readOnly || !me) { prefsReady = true; return; }
+  if (!store || localMode || readOnly || !me) { prefsReady = true; if (store && localMode && !readOnly) { try { if (!localStorage.getItem('mass-ex-seeded')) { localStorage.setItem('mass-ex-seeded', '1'); createSample(false); } } catch (e) {} } return; }
   try {
     const d = await store.getDoc(prefsPath());
     if (d && (d.keys2d === 'basic' || d.keys2d === 'expert')) { keys2d = d.keys2d; try { localStorage.setItem('mass-2d-keys', keys2d); } catch (e) {} }
     if (d && (d.keys3d === 'mobile' || d.keys3d === 'sketchup')) { keys3d = d.keys3d; try { localStorage.setItem('mass-3d-keys', keys3d); } catch (e) {} try { applyKeys(); } catch (e) {} }
-    if (!d && (keys2d || keys3d)) savePrefs(); // 이 기기에서 이미 골랐으면 계정에도 올려 둠
+    if (d && d.exSeeded) exSeeded = true;
+    if (!exSeeded) { exSeeded = true; await createSample(false); savePrefs(); } // 계정마다 예시 모형 한 번만 넣어 줌 (지운 뒤엔 다시 안 넣음)
+    else if (!d && (keys2d || keys3d)) savePrefs(); // 이 기기에서 이미 골랐으면 계정에도 올려 둠
   } catch (e) {}
   prefsReady = true;
   try { if (P && uiMode === 'study') x4First(); refreshUI(); } catch (e) {}
 }
 async function savePrefs(){
   if (!store || localMode || readOnly || !me) return;
-  try { await store.save(prefsPath(), { keys2d: keys2d || '', keys3d: keys3d || '', at: Date.now() }); } catch (e) {}
+  try { await store.save(prefsPath(), { keys2d: keys2d || '', keys3d: keys3d || '', exSeeded: exSeeded ? 1 : 0, at: Date.now() }); } catch (e) {}
 }
 
 /* ---------- 꾹 눌러 잡혔을 때: 진동 대신 화면에 바로 표시 (손가락 자리에 고리 + 잡힌 도형 테두리 색) ---------- */
